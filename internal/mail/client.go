@@ -76,60 +76,50 @@ func dial(ctx context.Context, cfg Config) (*imapclient.Client, net.Conn, error)
 }
 
 func FetchPage(c *imapclient.Client, folder string, before uint32) ([]MessageSummary, uint32, error) {
-	if _, err := c.Select(folder, &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
-		return nil, 0, err
-	}
-
-	// in go-imap a range ending in 0 means "*", so 1:0 would match every message
-	if before == 1 {
-		return nil, 0, nil
-	}
-
-	// search for all messages with UID < before
-	criteria := &imap.SearchCriteria{}
-	if before > 0 {
-		criteria.UID = []imap.UIDSet{{imap.UIDRange{Start: 1, Stop: imap.UID(before - 1)}}}
-	}
-	data, err := c.UIDSearch(criteria, nil).Wait()
+	// select it
+	selected, err := c.Select(folder, &imap.SelectOptions{
+		ReadOnly: true,
+	}).Wait()
 	if err != nil {
 		return nil, 0, err
 	}
 
-	uids := data.AllUIDs()
-	if len(uids) == 0 {
+	end := selected.NumMessages
+
+	if before > 0 {
+		end = min(end, before-1)
+	}
+
+	if end == 0 {
 		return nil, 0, nil
 	}
 
-	start := max(0, len(uids)-pageSize)
-	page := uids[start:]
+	start := uint32(1)
+	if end > pageSize {
+		start = end - pageSize + 1
+	}
 
-	var set imap.UIDSet
-	set.AddNum(page...)
+	var set imap.SeqSet
+	set.AddRange(start, end)
 
-	fetchCmd := c.Fetch(set, &imap.FetchOptions{
+	msgs, err := c.Fetch(set, &imap.FetchOptions{
 		UID:          true,
 		Envelope:     true,
 		InternalDate: true,
-	})
-
-	msgs, err := fetchCmd.Collect()
-	if err != nil {
-		return nil, 0, err
-	}
+	}).Collect()
 
 	summaries := make([]MessageSummary, 0, len(msgs))
 	for _, m := range msgs {
 		summaries = append(summaries, toSummary(m))
 	}
 
-	// the server doesn't have to answer in UID order, so sort newest first ourselves
 	slices.SortFunc(summaries, func(a, b MessageSummary) int {
 		return cmp.Compare(b.UID, a.UID)
 	})
 
 	var next uint32
-	if start > 0 {
-		next = uint32(page[0])
+	if start > 1 {
+		next = start
 	}
 	return summaries, next, nil
 }
