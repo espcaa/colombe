@@ -15,6 +15,7 @@ type MessageSummary struct {
 }
 
 type Message struct {
+	Truncated bool
 	MessageSummary
 	To, Cc      []Address
 	TextBody    string
@@ -23,8 +24,10 @@ type Message struct {
 }
 
 type Attachment struct {
-	Filename string
-	MIMEType string
-	Size     uint32
-	PartPath []int
+	Filename  string
+	MIMEType  string
+	Size      uint32
+	Part      []int
+	ContentID string
+	Inline    bool
 }

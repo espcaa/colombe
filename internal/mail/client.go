@@ -9,14 +9,16 @@ import (
 	"io"
 	"net"
 	"slices"
+	"strings"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/emersion/go-message"
-	gomail "github.com/emersion/go-message/mail"
+	_ "github.com/emersion/go-message/charset"
 )
 
 const pageSize = 50
+const maxBodySize = 2 << 20
 
 var ErrMessageNotFound = errors.New("message not found")
 
@@ -108,6 +110,10 @@ func FetchPage(c *imapclient.Client, folder string, before uint32) ([]MessageSum
 		InternalDate: true,
 	}).Collect()
 
+	if err != nil {
+		return nil, 0, err
+	}
+
 	summaries := make([]MessageSummary, 0, len(msgs))
 	for _, m := range msgs {
 		summaries = append(summaries, toSummary(m))
@@ -151,106 +157,171 @@ func toAddresses(in []imap.Address) []Address {
 }
 
 func FetchMessage(c *imapclient.Client, folder string, uid uint32) (Message, error) {
+
+	message := Message{}
+
 	if _, err := c.Select(folder, &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
 		return Message{}, err
 	}
 
-	section := &imap.FetchItemBodySection{Peek: false}
-
+	// before downloading it, get its MIME structure to not download & put in ram everything
 	msgs, err := c.Fetch(imap.UIDSetNum(imap.UID(uid)), &imap.FetchOptions{
 		UID:          true,
 		Envelope:     true,
 		InternalDate: true,
-		BodySection:  []*imap.FetchItemBodySection{section},
+		BodyStructure: &imap.FetchItemBodyStructure{
+			Extended: true,
+		},
+	}).Collect()
+
+	if err != nil {
+		return Message{}, err
+	}
+	if len(msgs) == 0 || msgs[0].BodyStructure == nil {
+		return Message{}, ErrMessageNotFound
+	}
+
+	buf := msgs[0]
+	message.MessageSummary = toSummary(buf)
+
+	if buf.Envelope != nil {
+		message.To = toAddresses(buf.Envelope.To)
+		message.Cc = toAddresses(buf.Envelope.Cc)
+	}
+
+	bs := buf.BodyStructure
+
+	var htmlPart, textPart []int
+	var htmlMeta, textMeta *imap.BodyStructureSinglePart
+
+	bs.Walk(func(partNum []int, part imap.BodyStructure) bool {
+		p, ok := part.(*imap.BodyStructureSinglePart)
+		if !ok {
+			// is a container
+			return true
+		}
+
+		attachment := isAttachment(p)
+		inline := !attachment &&
+			p.ID != "" &&
+			strings.HasPrefix(p.MediaType(), "image/")
+
+		if attachment || inline {
+			message.Attachments = append(message.Attachments, Attachment{
+				Filename:  p.Filename(),
+				MIMEType:  p.MediaType(),
+				Size:      p.Size,
+				Part:      slices.Clone(partNum),
+				ContentID: strings.Trim(p.ID, "<>"),
+				Inline:    inline,
+			})
+			return true
+		}
+
+		switch p.MediaType() {
+		case "text/html":
+			if htmlPart == nil {
+				htmlPart = slices.Clone(partNum)
+				htmlMeta = p
+			}
+		case "text/plain":
+			if textPart == nil {
+				textPart = slices.Clone(partNum)
+				textMeta = p
+			}
+		}
+
+		return true
+	})
+
+	// only fetch html/text but with a size limit
+	var sections []*imap.FetchItemBodySection
+
+	for _, partNum := range [][]int{htmlPart, textPart} {
+		if partNum == nil {
+			continue
+		}
+
+		sections = append(sections, &imap.FetchItemBodySection{
+			Part: partNum,
+			Peek: true,
+			Partial: &imap.SectionPartial{
+				Offset: 0,
+				Size:   maxBodySize + 1,
+			},
+		})
+	}
+
+	if len(sections) == 0 {
+		return message, nil
+	}
+
+	bodies, err := c.Fetch(imap.UIDSetNum(imap.UID(uid)), &imap.FetchOptions{
+		BodySection: sections,
 	}).Collect()
 	if err != nil {
 		return Message{}, err
 	}
-
-	if len(msgs) == 0 {
+	if len(bodies) == 0 {
 		return Message{}, ErrMessageNotFound
 	}
 
-	buf := msgs[0] // choose the first message, there should in theory only be one anyway
-	msg := Message{MessageSummary: toSummary(buf)}
-	if buf.Envelope != nil {
-		msg.To = toAddresses(buf.Envelope.To)
-		msg.Cc = toAddresses(buf.Envelope.Cc)
+	for _, section := range sections {
+		raw := bodies[0].FindBodySection(section)
+
+		if len(raw) > maxBodySize {
+			return Message{}, errors.New("message body too large")
+		}
+
+		if slices.Equal(section.Part, htmlPart) {
+			message.HTMLBody, err = decodeBody(raw, htmlMeta)
+		} else {
+			message.TextBody, err = decodeBody(raw, textMeta)
+		}
+
+		if err != nil {
+			return Message{}, err
+		}
 	}
 
-	if err := parseBody(&msg, buf.FindBodySection(section)); err != nil {
-		return Message{}, err
-	}
-
-	return msg, nil
+	return message, nil
 }
 
-func parseBody(msg *Message, raw []byte) error {
-	mr, err := gomail.CreateReader(bytes.NewReader(raw))
+func decodeBody(raw []byte, p *imap.BodyStructureSinglePart) (string, error) {
+	var header message.Header
+	header.SetContentType(p.MediaType(), p.Params)
+	header.Set("Content-Transfer-Encoding", p.Encoding)
 
+	entity, err := message.New(header, bytes.NewReader(raw))
 	if err != nil && !message.IsUnknownCharset(err) {
-		return err
+		return "", err
 	}
 
-	for {
-		part, err := mr.NextPart()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil && !message.IsUnknownCharset(err) {
-			return err
-		}
-		if part == nil {
-			continue
-		}
+	body, err := io.ReadAll(io.LimitReader(entity.Body, maxBodySize+1))
+	if err != nil {
+		return "", err
+	}
 
-		switch h := part.Header.(type) {
-		case *gomail.InlineHeader:
-			contentType, _, _ := h.ContentType()
+	if len(body) > maxBodySize {
+		return "", errors.New("decoded body too large")
+	}
 
-			switch contentType {
-			case "text/plain":
-				body, err := io.ReadAll(part.Body)
-				if err != nil {
-					return err
-				}
-				msg.TextBody += string(body)
-			case "text/html":
-				if msg.HTMLBody != "" {
-					continue
-				}
-				body, err := io.ReadAll(part.Body)
-				if err != nil {
-					return err
-				}
-				msg.HTMLBody = string(body)
-			default:
-				size, err := io.Copy(io.Discard, part.Body)
-				if err != nil {
-					return err
-				}
-				msg.Attachments = append(msg.Attachments, Attachment{
-					MIMEType: contentType,
-					Size:     uint32(size),
-				})
-			}
+	return string(body), nil
+}
 
-		case *gomail.AttachmentHeader:
-			filename, _ := h.Filename()
-			contentType, _, _ := h.ContentType()
-
-			size, err := io.Copy(io.Discard, part.Body)
-			if err != nil {
-				return err
-			}
-
-			msg.Attachments = append(msg.Attachments, Attachment{
-				Filename: filename,
-				MIMEType: contentType,
-				Size:     uint32(size),
-			})
+func isAttachment(p *imap.BodyStructureSinglePart) bool {
+	if d := p.Disposition(); d != nil {
+		switch strings.ToLower(d.Value) {
+		case "attachment":
+			return true
+		case "inline":
+			return false
 		}
 	}
 
-	return nil
+	if p.Filename() != "" && p.ID == "" {
+		return true
+	}
+
+	return false
 }

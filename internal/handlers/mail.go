@@ -1,8 +1,12 @@
 package handlers
 
 import (
+	"errors"
+	"io"
+	"mime"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/a-h/templ"
 	"github.com/duvlsag-mail/webmail/internal/mail"
@@ -45,6 +49,7 @@ func (h *MailHandler) HandleMessageList(w http.ResponseWriter, r *http.Request) 
 
 	if err != nil {
 		http.Error(w, "Failed to fetch messages: "+err.Error(), http.StatusInternalServerError)
+		components.MailError().Render(r.Context(), w)
 		return
 	}
 	templ.Handler(components.MessageRows(folder, msgs, next)).ServeHTTP(w, r)
@@ -87,4 +92,72 @@ func (h *MailHandler) HandleHome(w http.ResponseWriter, r *http.Request) {
 
 	handler := templ.Handler(pages.Mail())
 	handler.ServeHTTP(w, r)
+}
+
+func (h *MailHandler) HandleAttachment(w http.ResponseWriter, r *http.Request) {
+	userID := r.Context().Value(userIDKey).(uuid.UUID)
+
+	// get folder, id and part from url
+	q := r.URL.Query()
+
+	uid, err := strconv.ParseUint(q.Get("id"), 10, 32)
+	if err != nil {
+		http.Error(w, "Invalid UID", http.StatusBadRequest)
+		return
+	}
+	folder := q.Get("folder")
+	if folder == "" {
+		http.Error(w, "Empty folder name", http.StatusBadRequest)
+		return
+	}
+
+	var part []int
+	for _, s := range strings.Split(q.Get("part"), ".") {
+		// til that atoi is faster than ParseInt(10,10,0) for small numbers
+		n, err := strconv.Atoi(s)
+		if err != nil {
+			http.Error(w, "Invalid attachment part", http.StatusBadRequest)
+			return
+		}
+		part = append(part, n)
+	}
+
+	started := false
+
+	// stream the attachment to not hold it in ram
+	err = h.pool.With(
+		r.Context(),
+		userID,
+		func(c *imapclient.Client) error {
+			return mail.FetchAttachment(c, folder, uint32(uid), part, func(a mail.Attachment, body io.Reader) error {
+				disposition := mime.FormatMediaType("attachment", map[string]string{
+					"filename": a.Filename,
+				})
+
+				w.Header().Set("Content-Type", "application/octet-stream")
+				w.Header().Set("Content-Disposition", disposition)
+				w.Header().Set("X-Content-Type-Options", "nosniff")
+				w.Header().Set("Cache-Control", "private, no-store")
+
+				started = true
+				_, err := io.Copy(w, body)
+				return err
+			})
+		},
+		false, // we don't want to retry halfway through a download
+	)
+
+	if err != nil {
+		if started {
+			panic(http.ErrAbortHandler)
+		}
+
+		if errors.Is(err, mail.ErrMessageNotFound) {
+			http.Error(w, "Attachment not found", http.StatusNotFound)
+			return
+		}
+
+		http.Error(w, "Failed to fetch attachment", http.StatusInternalServerError)
+	}
+
 }

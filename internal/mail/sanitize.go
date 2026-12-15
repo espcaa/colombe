@@ -21,10 +21,31 @@ func emailPolicy() *bluemonday.Policy {
 
 	// inline styles or everything will break
 	p.AllowAttrs("style").Globally()
-	p.AllowStyles("color", "background-color", "font-family", "font-size", "font-weight",
-		"font-style", "text-align", "text-decoration", "line-height", "padding", "margin",
-		"border", "border-radius", "width", "max-width", "height", "display",
-		"vertical-align").Globally()
+
+	p.AllowStyles(
+		"color", "background-color",
+		"font-family", "font-size", "font-weight", "font-style",
+		"line-height", "letter-spacing", "word-spacing",
+		"text-align", "text-decoration", "text-transform",
+		"white-space", "word-break", "overflow-wrap",
+
+		"width", "min-width", "max-width",
+		"height", "min-height", "max-height",
+
+		"margin", "margin-top", "margin-bottom",
+		"margin-left", "margin-right",
+
+		"padding", "padding-top", "padding-bottom",
+		"padding-left", "padding-right",
+
+		"border", "border-radius", "border-collapse",
+		"border-spacing", "border-color", "border-style",
+		"border-width", "border-top", "border-bottom",
+		"border-left", "border-right",
+
+		"display", "vertical-align", "box-sizing",
+		"overflow", "opacity", "table-layout",
+	).Globally()
 
 	// links open in a new tab, with noopener added automatically
 	p.AddTargetBlankToFullyQualifiedLinks(true)

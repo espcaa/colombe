@@ -8,6 +8,12 @@ document.addEventListener("htmx:beforeRequest", (e) => {
   row.setAttribute("aria-current", "true");
 });
 
+document.addEventListener("htmx:beforeSwap", (e) => {
+  if (e.detail.xhr.status === 500) {
+    e.detail.shouldSwap = true;
+  }
+});
+
 // mobile back button
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".message-view-mobile-back")) return;

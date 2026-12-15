@@ -1,0 +1,14 @@
+package components
+
+templ MailError() {
+	<div class="mail-error">
+		<p>Couldn't load your inbox.</p>
+		<button
+			hx-get="/mail/list?folder=INBOX"
+			hx-target="#messages"
+			hx-swap="innerHTML"
+		>
+			Try again
+		</button>
+	</div>
+}
