@@ -26,10 +26,19 @@ func RequireAuth(s *auth.AuthService) func(http.Handler) http.Handler {
 			userID, err := s.VerifySession(r.Context(), token)
 			if err != nil {
 				if errors.Is(err, auth.ErrSessionNotFound) || errors.Is(err, auth.ErrSessionExpired) {
-					// make it htmx navigation so the login page just doesn't replace the message list or any other component
-					w.Header().Set("HX-Redirect", "/login")
-					w.WriteHeader(http.StatusOK) // 200 so htmx nav works
-					return                       // next never runs
+					w.Header().Add("Vary", "HX-Request")
+					w.Header().Set("Cache-Control", "no-store")
+
+					if r.Header.Get("HX-Request") == "true" {
+						// full-page navigation, so the login page doesn't get swapped into a component
+						w.Header().Set("HX-Redirect", "/login")
+						w.WriteHeader(http.StatusOK)
+						return
+					}
+
+					// normal browser request
+					http.Redirect(w, r, "/", http.StatusSeeOther)
+					return
 				}
 
 				log.Printf("session lookup failed: %v", err)
