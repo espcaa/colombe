@@ -77,8 +77,8 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 			}
 			if message.HTMLBody != "" {
 				<div class="message-view-body-html">
-					// allow same origin requests to the attachment api
-					<iframe sandbox="allow-same-origin" srcdoc={ templ.Raw(mail.SanitizeHTML(message.HTMLBody, allowImages, host, inlineImages(message, folder))) }></iframe>
+					// allow same origin requests to the attachment api, and links to open in a normal new tab
+					<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcdoc={ templ.Raw(mail.SanitizeHTML(message.HTMLBody, allowImages, host, inlineImages(message, folder))) }></iframe>
 				</div>
 			}
 		</div>
