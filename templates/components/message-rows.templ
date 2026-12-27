@@ -7,6 +7,19 @@ import (
 	"time"
 )
 
+// 13:12 if it was today, Jan 2 if it was this year, Jan 2006 otherwise
+func formatDate(date, now time.Time) string {
+	date, now = date.Local(), now.Local()
+	switch {
+	case date.Format(time.DateOnly) == now.Format(time.DateOnly):
+		return date.Format("15:04")
+	case date.Year() == now.Year():
+		return date.Format("Jan 2")
+	default:
+		return date.Format("Jan 2006")
+	}
+}
+
 templ MessageRows(folder string, msgs []mail.MessageSummary, next uint32) {
 	for _, m := range msgs {
 		<a class="message-row" hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d", url.QueryEscape(folder), m.UID) } hx-trigger="click" hx-target="#reader" hx-swap="innerHTML">
@@ -21,9 +34,15 @@ templ MessageRows(folder string, msgs []mail.MessageSummary, next uint32) {
 							}
 						}
 					</span>
-					<time datetime={ m.Date.Format(time.RFC3339) }>{ m.Date.Format("Jan 2, 2006 3:04 PM") }</time>
+					<time datetime={ m.Date.Format(time.RFC3339) }>{ formatDate(m.Date, time.Now()) }</time>
 				</div>
-				<span class="message-row-item-subject">{ m.Subject }</span>
+				<div class="message-row-item-subject">
+					if m.Subject != "" {
+						{ m.Subject }
+					} else {
+						(no subject)
+					}
+				</div>
 			</div>
 		</a>
 	}

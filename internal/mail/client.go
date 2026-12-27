@@ -151,7 +151,7 @@ func toAddresses(in []imap.Address) []Address {
 		if a.IsGroupStart() || a.IsGroupEnd() {
 			continue
 		}
-		out = append(out, Address{Name: a.Name, Email: a.Addr()})
+		out = append(out, Address{Name: strings.Trim(a.Name, `"`), Email: a.Addr()})
 	}
 	return out
 }
