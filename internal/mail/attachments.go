@@ -24,7 +24,7 @@ func FetchAttachment(
 		ReadOnly: true,
 	}).Wait()
 	if err != nil {
-		return nil
+		return err
 	}
 
 	// get mime structure
@@ -35,7 +35,7 @@ func FetchAttachment(
 	}).Collect()
 
 	if err != nil {
-		return nil
+		return err
 	}
 
 	if len(msgs) == 0 || msgs[0].BodyStructure == nil {

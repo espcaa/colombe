@@ -161,6 +161,8 @@ func (h *MailHandler) HandleAttachment(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		log.Printf("failed to fetch attachment: %v", err)
+
 		http.Error(w, "Failed to fetch attachment", http.StatusInternalServerError)
 	}
 
