@@ -33,12 +33,13 @@ templ addressLine(label string, addrs []mail.Address) {
 }
 
 templ MessageView(message mail.Message, folder string, allowImages bool, host string) {
+	<div class="message-view-mobile-actions">
+		<button type="button" class="message-view-mobile-back">
+			@icons.Icon("chevron-left")
+		</button>
+	</div>
+	{{ id := messageID(folder, message.UID) }}
 	<article class="message-view">
-		<div class="message-view-mobile-actions">
-			<button type="button" class="message-view-mobile-back">
-				@icons.Icon("chevron-left")
-			</button>
-		</div>
 		<div class="message-view-header">
 			<h2>{ message.Subject }</h2>
 			<div class="message-view-meta">
@@ -49,7 +50,7 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 				</div>
 				<time datetime={ message.Date.Format(time.RFC3339) }>{ message.Date.Local().Format("Jan 2, 2006 15:04") }</time>
 			</div>
-			<div class="message-view-buttons" id="message-buttons">
+			<div class="message-view-buttons" id={ "buttons-" + id }>
 				if message.HTMLBody != "" && message.TextBody != "" {
 					<label class="message-body-toggle">
 						<input type="checkbox" class="visually-hidden"/>
@@ -61,9 +62,9 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 					<button
 						class="message-view-allow-images"
 						hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d&allowImages=1", url.QueryEscape(folder), message.UID) }
-						hx-target="#message-body"
-						hx-select="#message-body"
-						hx-select-oob="#message-buttons"
+						hx-target={ "#" + id }
+						hx-select={ "#" + id }
+						hx-select-oob={ "#buttons-" + id }
 						hx-swap="outerHTML"
 					>
 						@icons.Icon("images") Load images
@@ -71,9 +72,18 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 				}
 			</div>
 		</div>
-		<div class="message-view-body" id="message-body">
+		<div class="message-view-body" id={ id }>
 			if message.TextBody != "" {
-				<div class="message-view-body-text">{ message.TextBody }</div>
+				{{ text, quote := mail.SplitQuote(message.TextBody) }}
+				<div class="message-view-body-text">
+					{ text }
+					if quote != "" {
+						<details>
+							<summary>Quoted text</summary>
+							@quotedText(quote, 0)
+						</details>
+					}
+				</div>
 			}
 			if message.HTMLBody != "" {
 				<div class="message-view-body-html">
@@ -84,6 +94,61 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 		</div>
 		@AttachmentsView(message.Attachments, folder, fmt.Sprint(message.UID))
 	</article>
+	<div
+		hx-get={ fmt.Sprintf("/mail/thread?folder=%s&id=%d&thread=%s", url.QueryEscape(folder), message.UID, url.QueryEscape(message.Thread)) }
+		hx-trigger="load"
+		hx-swap="outerHTML"
+		hx-sync="#reader:replace"
+	></div>
+}
+
+// newer messages go between the header and the body of the opened one
+templ Thread(msgs []mail.MessageSummary, opened int) {
+	if opened > 0 {
+		<div hx-swap-oob={ "beforebegin:#" + messageID(msgs[opened].Folder, msgs[opened].UID) }>
+			@threadCards(msgs[:opened])
+			<div class="thread-card">
+				<div class="message-row-item-header">
+					@threadSummary(msgs[opened])
+				</div>
+			</div>
+		</div>
+	}
+	@threadCards(msgs[opened+1:])
+}
+
+templ threadCards(msgs []mail.MessageSummary) {
+	for _, m := range msgs {
+		<details class="thread-card">
+			<summary class="message-row-item-header" hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d", url.QueryEscape(m.Folder), m.UID) } hx-trigger="click once" hx-select=".message-view" hx-swap="afterend">
+				@threadSummary(m)
+			</summary>
+		</details>
+	}
+}
+
+templ threadSummary(m mail.MessageSummary) {
+	<span class="message-row-item-author">
+		if len(m.From) > 0 {
+			{ formatAddress(m.From[0]) }
+		}
+	</span>
+	<time datetime={ m.Date.Format(time.RFC3339) }>{ formatDate(m.Date, time.Now()) }</time>
+}
+
+templ quotedText(text string, depth int) {
+	for _, b := range mail.QuoteBlocks(text) {
+		// an email could have thousands of levels
+		if b.Quoted && depth < 10 {
+			<blockquote>
+				@quotedText(b.Text, depth+1)
+			</blockquote>
+		} else if b.Attribution {
+			<p><em>{ strings.TrimSpace(b.Text) }</em></p>
+		} else if strings.TrimSpace(b.Text) != "" {
+			<p>{ strings.TrimSpace(b.Text) }</p>
+		}
+	}
 }
 
 templ AttachmentsView(attachments []mail.Attachment, folder, id string) {
@@ -105,6 +170,11 @@ templ AttachmentsView(attachments []mail.Attachment, folder, id string) {
 			}
 		</form>
 	}
+}
+
+// uids are only unique inside a folder, and folder names can have characters that don't work in selectors
+func messageID(folder string, uid uint32) string {
+	return fmt.Sprintf("message-%x-%d", folder, uid)
 }
 
 func inlineImages(message mail.Message, folder string) map[string]string {

@@ -9,6 +9,8 @@ type Address struct {
 
 type MessageSummary struct {
 	UID     uint32 // stable id that we can use in links
+	Folder  string
+	Thread  string // id of the first message
 	From    []Address
 	To      []Address
 	Subject string

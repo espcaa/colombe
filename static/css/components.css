@@ -70,18 +70,6 @@
     }
 
     /* message view */
-    .message-view {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        min-height: 0;
-    }
-    .message-view-body {
-        flex: 1;
-        display: grid;
-        min-height: 0;
-        overflow-y: auto;
-    }
     .message-view-body-html iframe {
         display: block;
         color-scheme: light; /* emails expect a white page, even in dark mode */
@@ -92,12 +80,14 @@
         gap: 0.5rem;
         padding: 0.75rem 1rem;
         border-top: 1px solid var(--color-border);
-        max-height: 30%;
-        overflow-y: auto;
         overflow-wrap: anywhere;
     }
     .message-view-mobile-actions {
         display: none; /* only shown on small screens, see mail.css */
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: var(--color-canvas);
         padding: 0.5rem 1rem;
         border-bottom: 1px solid var(--color-border);
     }
@@ -169,16 +159,98 @@
         white-space: pre-wrap;
         overflow-wrap: anywhere;
     }
+    .message-view-body-text details {
+        white-space: normal;
+        color: var(--color-muted);
+    }
+    .message-view-body-text details p {
+        margin: 0.5rem 0;
+        white-space: pre-wrap;
+    }
+    .message-view-body-text blockquote {
+        margin: 0;
+        padding-left: 0.75rem;
+        border-left: 2px solid color-mix(in oklab, var(--color-accent) 40%, transparent);
+    }
+    .message-view-body-text summary {
+        width: fit-content;
+        margin: 0.5rem 0;
+        cursor: pointer;
+    }
 
-    .message-view:has(.message-body-toggle input:not(:checked))
-        .message-view-body-text,
-    .message-view:has(.message-body-toggle input:checked)
-        .message-view-body-html {
+    .message-view:has(> .message-view-header input:not(:checked))
+        > .message-view-body
+        > .message-view-body-text,
+    .message-view:has(> .message-view-header input:checked)
+        > .message-view-body
+        > .message-view-body-html {
         display: none;
     }
 
     .message-body-toggle input:checked ~ .when-html,
     .message-body-toggle input:not(:checked) ~ .when-text {
         display: none;
+    }
+
+    /* other messages of the conversation */
+    .thread-card {
+        position: relative;
+        margin: 2.25rem 1rem;
+    }
+    .thread-card::before {
+        content: "";
+        position: absolute;
+        bottom: calc(100% + 0.75rem);
+        left: 50%;
+        width: 2px;
+        height: 0.75rem;
+        background: var(--color-border);
+    }
+    .message-view-header + .thread-card {
+        margin-top: 1rem;
+    }
+    .message-view-header + .thread-card::before {
+        display: none;
+    }
+    .thread-card > .message-row-item-header {
+        padding: 0.75rem 1rem;
+        border-radius: 0.5rem;
+        background: var(--color-surface);
+    }
+    .thread-card > summary {
+        cursor: pointer;
+    }
+    .thread-card > summary:hover {
+        background: var(--color-surface-hover);
+    }
+    .thread-card :is(h2, .message-view-meta) {
+        display: none; /* the summary already says who and when */
+    }
+    .thread-card .message-view-header {
+        padding: 0;
+        border: none;
+    }
+    .thread-card .message-view-body > * {
+        margin: 0.5rem 0 0;
+    }
+    .thread-card:has(+ .message-view-body) {
+        margin-bottom: 0;
+    }
+    .thread-card + .message-view-body > * {
+        margin-top: 0.5rem;
+    }
+
+    /* small animations*/
+    @media (prefers-reduced-motion: no-preference) {
+        .thread-card,
+        .thread-card .message-view {
+            animation: appear 0.25s ease-out;
+        }
+    }
+    @keyframes appear {
+        from {
+            opacity: 0;
+            translate: 0 -0.5rem;
+        }
     }
 }

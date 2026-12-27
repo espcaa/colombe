@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -19,6 +20,10 @@ import (
 
 const pageSize = 50
 const maxBodySize = 2 << 20
+
+// some servers return nothing if we only ask for References
+var headerSection = &imap.FetchItemBodySection{Specifier: imap.PartSpecifierHeader, Peek: true}
+var firstReference = regexp.MustCompile(`(?im)^References:\s*<([^>]+)>`)
 
 var ErrMessageNotFound = errors.New("message not found")
 
@@ -108,6 +113,7 @@ func FetchPage(c *imapclient.Client, folder string, before uint32) ([]MessageSum
 		UID:          true,
 		Envelope:     true,
 		InternalDate: true,
+		BodySection:  []*imap.FetchItemBodySection{headerSection},
 	}).Collect()
 
 	if err != nil {
@@ -130,6 +136,76 @@ func FetchPage(c *imapclient.Client, folder string, before uint32) ([]MessageSum
 	return summaries, next, nil
 }
 
+// finds all the messages of a conversation, newest first
+func FetchThread(c *imapclient.Client, folder, thread string) ([]MessageSummary, error) {
+	if thread == "" {
+		return nil, nil
+	}
+
+	all, err := FetchFolders(c)
+	if err != nil {
+		return nil, err
+	}
+
+	folders := []string{folder}
+	for _, f := range all {
+		if f.ImapName != folder && (f.Name == "Inbox" || f.Role == imap.MailboxAttrSent) {
+			folders = append(folders, f.ImapName)
+		}
+	}
+
+	header := func(key string) imap.SearchCriteria {
+		return imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: key, Value: thread}}}
+	}
+	criteria := &imap.SearchCriteria{Or: [][2]imap.SearchCriteria{{
+		header("Message-ID"),
+		{Or: [][2]imap.SearchCriteria{{header("References"), header("In-Reply-To")}}},
+	}}}
+
+	var summaries []MessageSummary
+	seen := map[string]bool{} // emails sent to yourself are in both inbox and sent
+
+	for _, name := range folders {
+		if _, err := c.Select(name, &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
+			return nil, err
+		}
+
+		found, err := c.UIDSearch(criteria, nil).Wait()
+		if err != nil {
+			return nil, err
+		}
+		uids := found.AllUIDs()
+		if len(uids) == 0 {
+			continue
+		}
+
+		msgs, err := c.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{
+			UID:          true,
+			Envelope:     true,
+			InternalDate: true,
+		}).Collect()
+		if err != nil {
+			return nil, err
+		}
+
+		for _, m := range msgs {
+			if m.Envelope == nil || seen[m.Envelope.MessageID] {
+				continue
+			}
+			seen[m.Envelope.MessageID] = m.Envelope.MessageID != ""
+
+			s := toSummary(m)
+			s.Folder = name
+			summaries = append(summaries, s)
+		}
+	}
+
+	slices.SortFunc(summaries, func(a, b MessageSummary) int {
+		return b.Date.Compare(a.Date)
+	})
+	return summaries, nil
+}
+
 func toSummary(m *imapclient.FetchMessageBuffer) MessageSummary {
 	s := MessageSummary{
 		UID:  uint32(m.UID),
@@ -139,6 +215,15 @@ func toSummary(m *imapclient.FetchMessageBuffer) MessageSummary {
 		s.Subject = m.Envelope.Subject
 		s.From = toAddresses(m.Envelope.From)
 		s.To = toAddresses(m.Envelope.To)
+
+		s.Thread = m.Envelope.MessageID
+		if len(m.Envelope.InReplyTo) > 0 {
+			s.Thread = m.Envelope.InReplyTo[0]
+		}
+		if ref := firstReference.FindSubmatch(m.FindBodySection(headerSection)); ref != nil {
+			s.Thread = string(ref[1])
+		}
+
 		if !m.Envelope.Date.IsZero() {
 			s.Date = m.Envelope.Date
 		}
@@ -170,6 +255,7 @@ func FetchMessage(c *imapclient.Client, folder string, uid uint32) (Message, err
 		UID:          true,
 		Envelope:     true,
 		InternalDate: true,
+		BodySection:  []*imap.FetchItemBodySection{headerSection},
 		BodyStructure: &imap.FetchItemBodyStructure{
 			Extended: true,
 		},
