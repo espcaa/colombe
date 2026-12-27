@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func formatAddress(a mail.Address) string {
@@ -40,10 +41,13 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 		</div>
 		<div class="message-view-header">
 			<h2>{ message.Subject }</h2>
-			<div>
-				@addressLine("From", message.From)
-				@addressLine("To", message.To)
-				@addressLine("Cc", message.Cc)
+			<div class="message-view-meta">
+				<div>
+					@addressLine("From", message.From)
+					@addressLine("To", message.To)
+					@addressLine("Cc", message.Cc)
+				</div>
+				<time datetime={ message.Date.Format(time.RFC3339) }>{ message.Date.Local().Format("Jan 2, 2006 15:04") }</time>
 			</div>
 			<div class="message-view-buttons" id="message-buttons">
 				if message.HTMLBody != "" && message.TextBody != "" {
