@@ -207,7 +207,7 @@ func MessageView(message mail.Message, folder string, allowImages bool, host str
 				return templ_7745c5c3_Err
 			}
 		}
-		if message.HTMLBody != "" && !allowImages {
+		if !allowImages && mail.HasRemoteImages(message.HTMLBody) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<button class=\"message-view-allow-images\" hx-get=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

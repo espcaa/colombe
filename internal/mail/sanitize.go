@@ -3,6 +3,7 @@ package mail
 import (
 	"fmt"
 	"html"
+	"regexp"
 	"strings"
 
 	"github.com/microcosm-cc/bluemonday"
@@ -19,6 +20,12 @@ const (
 )
 
 var policy = emailPolicy()
+
+var remoteImage = regexp.MustCompile(`<img [^>]*src="https:`)
+
+func HasRemoteImages(htmlBody string) bool {
+	return remoteImage.MatchString(policy.Sanitize(htmlBody))
+}
 
 func emailPolicy() *bluemonday.Policy {
 	p := bluemonday.UGCPolicy()

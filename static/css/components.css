@@ -149,6 +149,9 @@
         gap: 0.5rem;
         margin-top: 0.5rem;
     }
+    .message-view-buttons:empty {
+        display: none;
+    }
 
     .message-view-body-text,
     .message-view-body-html {

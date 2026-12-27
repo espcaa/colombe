@@ -57,7 +57,7 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 						<span class="when-text">@icons.Icon("book-open") Show HTML</span>
 					</label>
 				}
-				if message.HTMLBody != "" && !allowImages {
+				if !allowImages && mail.HasRemoteImages(message.HTMLBody) {
 					<button
 						class="message-view-allow-images"
 						hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d&allowImages=1", url.QueryEscape(folder), message.UID) }
