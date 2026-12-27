@@ -73,7 +73,16 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 		</div>
 		<div class="message-view-body" id="message-body">
 			if message.TextBody != "" {
-				<div class="message-view-body-text">{ message.TextBody }</div>
+				{{ text, quote := mail.SplitQuote(message.TextBody) }}
+				<div class="message-view-body-text">
+					{ text }
+					if quote != "" {
+						<details>
+							<summary>Quoted text</summary>
+							{ quote }
+						</details>
+					}
+				</div>
 			}
 			if message.HTMLBody != "" {
 				<div class="message-view-body-html">

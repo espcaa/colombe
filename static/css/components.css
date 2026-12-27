@@ -79,6 +79,7 @@
     .message-view-body {
         flex: 1;
         display: grid;
+        align-items: start;
         min-height: 0;
         overflow-y: auto;
     }
@@ -168,6 +169,12 @@
         padding: 0.5rem;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
+    }
+    .message-view-body-text summary {
+        width: fit-content;
+        margin: 0.5rem 0;
+        color: var(--color-muted);
+        cursor: pointer;
     }
 
     .message-view:has(.message-body-toggle input:not(:checked))

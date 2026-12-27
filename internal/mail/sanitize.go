@@ -15,6 +15,8 @@ const (
 	// for emails that don't choose a font
 	emailFont = `<style>@font-face{font-family:Rubik;src:url(/static/fonts/rubik-latin-wght-normal.woff2);font-weight:300 900}body{font-family:Rubik,sans-serif}</style>`
 
+	quoteStyle = `<style>summary{width:fit-content;margin:.5rem 0;color:#666;cursor:pointer}details blockquote{margin:0!important;padding-left:.75rem!important;border-left:2px solid #dcc8e0!important}</style>`
+
 	// don't tell image hosts which page the request came from
 	noReferrer = `<meta name="referrer" content="no-referrer">`
 )
@@ -45,7 +47,6 @@ func emailPolicy() *bluemonday.Policy {
 		"white-space", "word-break", "overflow-wrap",
 
 		"width", "min-width", "max-width",
-		"height", "min-height", "max-height",
 
 		"margin", "margin-top", "margin-bottom",
 		"margin-left", "margin-right",
@@ -65,6 +66,10 @@ func emailPolicy() *bluemonday.Policy {
 	// embedded images
 	p.AllowURLSchemes("cid")
 
+	// no vh: the iframe is as tall as its content, so they would make each other grow forever
+	p.AllowStyles("height", "min-height", "max-height").
+		Matching(regexp.MustCompile(`(?i)^([\d.]+(px|pt|r?em|%)?|auto|none)$`)).Globally()
+
 	// links open in a new tab, with noopener added automatically
 	p.AddTargetBlankToFullyQualifiedLinks(true)
 
@@ -73,7 +78,7 @@ func emailPolicy() *bluemonday.Policy {
 
 func SanitizeHTML(htmlBody string, allowImages bool, host string, images map[string]string) string {
 	// bluemonday step
-	sanitized := policy.Sanitize(htmlBody)
+	sanitized := foldQuotes(policy.Sanitize(htmlBody))
 
 	for id, url := range images {
 		sanitized = strings.ReplaceAll(sanitized, `src="cid:`+html.EscapeString(id)+`"`, `src="`+html.EscapeString(url)+`"`)
@@ -86,5 +91,5 @@ func SanitizeHTML(htmlBody string, allowImages bool, host string, images map[str
 		imgSrc += " https:"
 	}
 
-	return fmt.Sprintf(emailCSP, imgSrc, host) + noReferrer + emailFont + sanitized
+	return fmt.Sprintf(emailCSP, imgSrc, host) + noReferrer + emailFont + quoteStyle + sanitized
 }

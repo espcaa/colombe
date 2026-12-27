@@ -34,3 +34,19 @@ document.addEventListener("click", (e) => {
     .querySelector(".message-row[aria-current]")
     ?.removeAttribute("aria-current");
 });
+
+// make the email's iframe as tall as its content, also when a quote is opened or an image loads
+document.addEventListener(
+  "load",
+  (e) => {
+    const iframe = e.target;
+    if (!iframe.matches?.(".message-view-body-html iframe")) return;
+
+    const html = iframe.contentDocument.documentElement;
+    new ResizeObserver(() => {
+      iframe.style.height =
+        Math.ceil(html.getBoundingClientRect().height) + "px";
+    }).observe(html);
+  },
+  true,
+);
