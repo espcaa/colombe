@@ -159,10 +159,22 @@
         white-space: pre-wrap;
         overflow-wrap: anywhere;
     }
+    .message-view-body-text details {
+        white-space: normal;
+        color: var(--color-muted);
+    }
+    .message-view-body-text details p {
+        margin: 0.5rem 0;
+        white-space: pre-wrap;
+    }
+    .message-view-body-text blockquote {
+        margin: 0;
+        padding-left: 0.75rem;
+        border-left: 2px solid color-mix(in oklab, var(--color-accent) 40%, transparent);
+    }
     .message-view-body-text summary {
         width: fit-content;
         margin: 0.5rem 0;
-        color: var(--color-muted);
         cursor: pointer;
     }
 

@@ -78,7 +78,7 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 					if quote != "" {
 						<details>
 							<summary>Quoted text</summary>
-							{ quote }
+							@quotedText(quote, 0)
 						</details>
 					}
 				</div>
@@ -112,6 +112,21 @@ templ Thread(msgs []mail.MessageSummary) {
 				<time datetime={ m.Date.Format(time.RFC3339) }>{ formatDate(m.Date, time.Now()) }</time>
 			</summary>
 		</details>
+	}
+}
+
+templ quotedText(text string, depth int) {
+	for _, b := range mail.QuoteBlocks(text) {
+		// an email could have thousands of levels
+		if b.Quoted && depth < 10 {
+			<blockquote>
+				@quotedText(b.Text, depth+1)
+			</blockquote>
+		} else if b.Attribution {
+			<p><em>{ strings.TrimSpace(b.Text) }</em></p>
+		} else if strings.TrimSpace(b.Text) != "" {
+			<p>{ strings.TrimSpace(b.Text) }</p>
+		}
 	}
 }
 

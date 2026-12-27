@@ -100,6 +100,28 @@ func SplitQuote(text string) (body, quote string) {
 	return body, strings.TrimSpace(strings.Join(lines[start:], "\n"))
 }
 
+type QuoteBlock struct {
+	Text        string
+	Quoted      bool
+	Attribution bool
+}
+
+func QuoteBlocks(text string) []QuoteBlock {
+	var blocks []QuoteBlock
+	for line := range strings.Lines(text) {
+		line, quoted := strings.CutPrefix(line, ">")
+		if quoted {
+			line = strings.TrimPrefix(line, " ")
+		}
+		attribution := !quoted && isAttribution(line)
+		if len(blocks) == 0 || attribution || blocks[len(blocks)-1].Attribution || blocks[len(blocks)-1].Quoted != quoted {
+			blocks = append(blocks, QuoteBlock{Quoted: quoted, Attribution: attribution})
+		}
+		blocks[len(blocks)-1].Text += line
+	}
+	return blocks
+}
+
 // attributions are the "On 27 Dec 2026, at 16:14, Alice wrote:" things
 func isAttribution(text string) bool {
 	text = strings.TrimSpace(text)
