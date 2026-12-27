@@ -22,6 +22,7 @@ document.addEventListener("htmx:beforeRequest", (e) => {
 document.addEventListener("htmx:beforeSwap", (e) => {
   if (e.detail.xhr.status === 500) {
     e.detail.shouldSwap = true;
+    e.detail.selectOverride = "unset"; // errors don't have what hx-select looks for
   }
 });
 

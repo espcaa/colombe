@@ -7,6 +7,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -96,6 +97,38 @@ func (h *MailHandler) HandleMessageView(w http.ResponseWriter, r *http.Request) 
 	}
 
 	templ.Handler(components.MessageView(msg, folder, allowImages, r.Host)).ServeHTTP(w, r)
+}
+
+// the older messages of the conversation, loaded after the message
+func (h *MailHandler) HandleThread(w http.ResponseWriter, r *http.Request) {
+	userID := r.Context().Value(userIDKey).(uuid.UUID)
+
+	q := r.URL.Query()
+	uid, err := strconv.ParseUint(q.Get("id"), 10, 32)
+	if err != nil {
+		http.Error(w, "Invalid message UID", http.StatusBadRequest)
+		return
+	}
+	folder := q.Get("folder")
+
+	var msgs []mail.MessageSummary
+
+	// we're giving it its own connection so the user doesn't need this request to finish before switching to another email
+	err = h.pool.Download(r.Context(), userID, func(c *imapclient.Client) error {
+		var err error
+		msgs, err = mail.FetchThread(c, folder, q.Get("thread"))
+		return err
+	})
+	if err != nil {
+		log.Printf("failed to fetch conversation: %v", err)
+		http.Error(w, "Failed to load the conversation", http.StatusInternalServerError)
+		return
+	}
+
+	opened := slices.IndexFunc(msgs, func(m mail.MessageSummary) bool {
+		return m.Folder == folder && m.UID == uint32(uid)
+	})
+	templ.Handler(components.Thread(msgs[opened+1:])).ServeHTTP(w, r)
 }
 
 func (h *MailHandler) HandleHome(w http.ResponseWriter, r *http.Request) {

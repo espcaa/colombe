@@ -33,12 +33,12 @@ templ addressLine(label string, addrs []mail.Address) {
 }
 
 templ MessageView(message mail.Message, folder string, allowImages bool, host string) {
+	<div class="message-view-mobile-actions">
+		<button type="button" class="message-view-mobile-back">
+			@icons.Icon("chevron-left")
+		</button>
+	</div>
 	<article class="message-view">
-		<div class="message-view-mobile-actions">
-			<button type="button" class="message-view-mobile-back">
-				@icons.Icon("chevron-left")
-			</button>
-		</div>
 		<div class="message-view-header">
 			<h2>{ message.Subject }</h2>
 			<div class="message-view-meta">
@@ -49,7 +49,7 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 				</div>
 				<time datetime={ message.Date.Format(time.RFC3339) }>{ message.Date.Local().Format("Jan 2, 2006 15:04") }</time>
 			</div>
-			<div class="message-view-buttons" id="message-buttons">
+			<div class="message-view-buttons">
 				if message.HTMLBody != "" && message.TextBody != "" {
 					<label class="message-body-toggle">
 						<input type="checkbox" class="visually-hidden"/>
@@ -61,9 +61,8 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 					<button
 						class="message-view-allow-images"
 						hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d&allowImages=1", url.QueryEscape(folder), message.UID) }
-						hx-target="#message-body"
-						hx-select="#message-body"
-						hx-select-oob="#message-buttons"
+						hx-target="closest .message-view"
+						hx-select=".message-view"
 						hx-swap="outerHTML"
 					>
 						@icons.Icon("images") Load images
@@ -71,7 +70,7 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 				}
 			</div>
 		</div>
-		<div class="message-view-body" id="message-body">
+		<div class="message-view-body">
 			if message.TextBody != "" {
 				{{ text, quote := mail.SplitQuote(message.TextBody) }}
 				<div class="message-view-body-text">
@@ -93,6 +92,27 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 		</div>
 		@AttachmentsView(message.Attachments, folder, fmt.Sprint(message.UID))
 	</article>
+	<div
+		hx-get={ fmt.Sprintf("/mail/thread?folder=%s&id=%d&thread=%s", url.QueryEscape(folder), message.UID, url.QueryEscape(message.Thread)) }
+		hx-trigger="load"
+		hx-swap="outerHTML"
+		hx-sync="#reader:replace"
+	></div>
+}
+
+templ Thread(msgs []mail.MessageSummary) {
+	for _, m := range msgs {
+		<details class="thread-card">
+			<summary class="message-row-item-header" hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d", url.QueryEscape(m.Folder), m.UID) } hx-trigger="click once" hx-select=".message-view" hx-swap="afterend">
+				<span class="message-row-item-author">
+					if len(m.From) > 0 {
+						{ formatAddress(m.From[0]) }
+					}
+				</span>
+				<time datetime={ m.Date.Format(time.RFC3339) }>{ formatDate(m.Date, time.Now()) }</time>
+			</summary>
+		</details>
+	}
 }
 
 templ AttachmentsView(attachments []mail.Attachment, folder, id string) {
