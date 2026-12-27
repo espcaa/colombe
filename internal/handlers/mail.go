@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"io"
+	"log"
 	"mime"
 	"net/http"
 	"strconv"
@@ -48,8 +49,9 @@ func (h *MailHandler) HandleMessageList(w http.ResponseWriter, r *http.Request) 
 	}, true) // retry cause read only, we don't really care
 
 	if err != nil {
-		http.Error(w, "Failed to fetch messages: "+err.Error(), http.StatusInternalServerError)
-		components.MailError().Render(r.Context(), w)
+		// never send err to the client: htmx swaps 500s in as html and err can contain text from an email
+		log.Printf("failed to fetch messages: %v", err)
+		templ.Handler(components.MailError(), templ.WithStatus(http.StatusInternalServerError)).ServeHTTP(w, r)
 		return
 	}
 	templ.Handler(components.MessageRows(folder, msgs, next)).ServeHTTP(w, r)
@@ -81,7 +83,9 @@ func (h *MailHandler) HandleMessageView(w http.ResponseWriter, r *http.Request) 
 	}, true) // retry cause read only, we don't really care
 
 	if err != nil {
-		http.Error(w, "Failed to fetch message: "+err.Error(), http.StatusInternalServerError)
+		// same as above, err can contain text from an email
+		log.Printf("failed to fetch message: %v", err)
+		http.Error(w, "Failed to fetch message", http.StatusInternalServerError)
 		return
 	}
 

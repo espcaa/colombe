@@ -38,6 +38,10 @@ func FetchAttachment(
 		return nil
 	}
 
+	if len(msgs) == 0 || msgs[0].BodyStructure == nil {
+		return ErrMessageNotFound
+	}
+
 	bs := msgs[0].BodyStructure
 
 	// find the specific part
