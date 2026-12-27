@@ -138,6 +138,7 @@ func toSummary(m *imapclient.FetchMessageBuffer) MessageSummary {
 	if m.Envelope != nil {
 		s.Subject = m.Envelope.Subject
 		s.From = toAddresses(m.Envelope.From)
+		s.To = toAddresses(m.Envelope.To)
 		if !m.Envelope.Date.IsZero() {
 			s.Date = m.Envelope.Date
 		}
@@ -185,7 +186,6 @@ func FetchMessage(c *imapclient.Client, folder string, uid uint32) (Message, err
 	message.MessageSummary = toSummary(buf)
 
 	if buf.Envelope != nil {
-		message.To = toAddresses(buf.Envelope.To)
 		message.Cc = toAddresses(buf.Envelope.Cc)
 	}
 

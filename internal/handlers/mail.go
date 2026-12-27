@@ -55,7 +55,12 @@ func (h *MailHandler) HandleMessageList(w http.ResponseWriter, r *http.Request) 
 		templ.Handler(components.MailError(folder), templ.WithStatus(http.StatusInternalServerError)).ServeHTTP(w, r)
 		return
 	}
-	templ.Handler(components.MessageRows(folder, msgs, next)).ServeHTTP(w, r)
+
+	me, err := h.pool.Email(r.Context(), userID)
+	if err != nil {
+		log.Printf("failed to get the user's email: %v", err)
+	}
+	templ.Handler(components.MessageRows(folder, msgs, next, me)).ServeHTTP(w, r)
 }
 
 func (h *MailHandler) HandleMessageView(w http.ResponseWriter, r *http.Request) {

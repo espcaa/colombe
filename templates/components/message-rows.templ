@@ -1,9 +1,11 @@
 package components
 
 import (
+	"cmp"
 	"fmt"
 	"github.com/duvlsag-mail/webmail/internal/mail"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -20,19 +22,32 @@ func formatDate(date, now time.Time) string {
 	}
 }
 
-templ MessageRows(folder string, msgs []mail.MessageSummary, next uint32) {
+// who the message is from, or who it's to when the user sent it
+func correspondent(m mail.MessageSummary, me string) string {
+	if len(m.From) == 0 || !strings.EqualFold(m.From[0].Email, me) {
+		return names(m.From)
+	}
+	if len(m.To) == 0 {
+		return "(no recipient)"
+	}
+	return "To: " + names(m.To)
+}
+
+func names(addrs []mail.Address) string {
+	out := make([]string, len(addrs))
+	for i, a := range addrs {
+		out[i] = cmp.Or(a.Name, a.Email)
+	}
+	return strings.Join(out, ", ")
+}
+
+templ MessageRows(folder string, msgs []mail.MessageSummary, next uint32, me string) {
 	for _, m := range msgs {
 		<a class="message-row" hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d", url.QueryEscape(folder), m.UID) } hx-trigger="click" hx-target="#reader" hx-swap="innerHTML">
 			<div class="message-row-item">
 				<div class="message-row-item-header">
 					<span class="message-row-item-author">
-						for _, addr := range m.From {
-							if addr.Name != "" {
-								{ addr.Name }
-							} else {
-								{ addr.Email }
-							}
-						}
+						{ correspondent(m, me) }
 					</span>
 					<time datetime={ m.Date.Format(time.RFC3339) }>{ formatDate(m.Date, time.Now()) }</time>
 				</div>

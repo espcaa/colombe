@@ -10,6 +10,7 @@ type Address struct {
 type MessageSummary struct {
 	UID     uint32 // stable id that we can use in links
 	From    []Address
+	To      []Address
 	Subject string
 	Date    time.Time
 }
@@ -17,7 +18,7 @@ type MessageSummary struct {
 type Message struct {
 	Truncated bool
 	MessageSummary
-	To, Cc      []Address
+	Cc          []Address
 	TextBody    string
 	HTMLBody    string
 	Attachments []Attachment
