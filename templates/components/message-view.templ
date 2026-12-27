@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func formatAddress(a mail.Address) string {
@@ -40,10 +41,13 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 		</div>
 		<div class="message-view-header">
 			<h2>{ message.Subject }</h2>
-			<div>
-				@addressLine("From", message.From)
-				@addressLine("To", message.To)
-				@addressLine("Cc", message.Cc)
+			<div class="message-view-meta">
+				<div>
+					@addressLine("From", message.From)
+					@addressLine("To", message.To)
+					@addressLine("Cc", message.Cc)
+				</div>
+				<time datetime={ message.Date.Format(time.RFC3339) }>{ message.Date.Local().Format("Jan 2, 2006 15:04") }</time>
 			</div>
 			<div class="message-view-buttons" id="message-buttons">
 				if message.HTMLBody != "" && message.TextBody != "" {
@@ -53,7 +57,7 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 						<span class="when-text">@icons.Icon("book-open") Show HTML</span>
 					</label>
 				}
-				if message.HTMLBody != "" && !allowImages {
+				if !allowImages && mail.HasRemoteImages(message.HTMLBody) {
 					<button
 						class="message-view-allow-images"
 						hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d&allowImages=1", url.QueryEscape(folder), message.UID) }
@@ -73,8 +77,8 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 			}
 			if message.HTMLBody != "" {
 				<div class="message-view-body-html">
-					// allow same origin requests to the attachment api
-					<iframe sandbox="allow-same-origin" srcdoc={ templ.Raw(mail.SanitizeHTML(message.HTMLBody, allowImages, host, inlineImages(message, folder))) }></iframe>
+					// allow same origin requests to the attachment api, and links to open in a normal new tab
+					<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcdoc={ templ.Raw(mail.SanitizeHTML(message.HTMLBody, allowImages, host, inlineImages(message, folder))) }></iframe>
 				</div>
 			}
 		</div>

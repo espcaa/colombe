@@ -9,6 +9,9 @@ templ Mail(folder string) {
 		<div class="mail-layout">
 			<section class="mail-folders">
 				<div id="folders" hx-get={ "/mail/folders?folder=" + url.QueryEscape(folder) } hx-trigger="load"></div>
+				<form method="POST" action="/logout">
+					<button type="submit" aria-label="Log out">@icons.Icon("log-out")</button>
+				</form>
 			</section>
 			<section class="mail-list">
 				<header class="mail-list-header">
@@ -19,9 +22,6 @@ templ Mail(folder string) {
 							{ folder }
 						}
 					</h1>
-					<form method="POST" action="/logout">
-						<button type="submit">@icons.Icon("log-out")</button>
-					</form>
 				</header>
 				<div id="messages" hx-get={ "/mail/list?folder=" + url.QueryEscape(folder) } hx-trigger="load">
 					<div class="mail-loading">

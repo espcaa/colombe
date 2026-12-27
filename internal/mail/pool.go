@@ -296,6 +296,12 @@ func isTransportErr(err error) bool {
 	return !errors.As(err, &imapErr)
 }
 
+// Email returns the address the user logs in with
+func (p *Pool) Email(ctx context.Context, userID uuid.UUID) (string, error) {
+	creds, err := p.load(ctx, userID)
+	return creds.Username, err
+}
+
 // Download runs fn on its own connection, so a long download doesn't block the user's other requests
 func (p *Pool) Download(ctx context.Context, userID uuid.UUID, fn func(*imapclient.Client) error) error {
 	creds, err := p.load(ctx, userID)

@@ -3,19 +3,29 @@ package mail
 import (
 	"fmt"
 	"html"
+	"regexp"
 	"strings"
 
 	"github.com/microcosm-cc/bluemonday"
 )
 
 const (
-	emailCSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src %s; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">`
+	emailCSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src %s; style-src 'unsafe-inline'; font-src data: http://%s/static/fonts/; form-action 'none'; base-uri 'none'">`
+
+	// for emails that don't choose a font
+	emailFont = `<style>@font-face{font-family:Rubik;src:url(/static/fonts/rubik-latin-wght-normal.woff2);font-weight:300 900}body{font-family:Rubik,sans-serif}</style>`
 
 	// don't tell image hosts which page the request came from
 	noReferrer = `<meta name="referrer" content="no-referrer">`
 )
 
 var policy = emailPolicy()
+
+var remoteImage = regexp.MustCompile(`<img [^>]*src="https:`)
+
+func HasRemoteImages(htmlBody string) bool {
+	return remoteImage.MatchString(policy.Sanitize(htmlBody))
+}
 
 func emailPolicy() *bluemonday.Policy {
 	p := bluemonday.UGCPolicy()
@@ -76,5 +86,5 @@ func SanitizeHTML(htmlBody string, allowImages bool, host string, images map[str
 		imgSrc += " https:"
 	}
 
-	return fmt.Sprintf(emailCSP, imgSrc) + noReferrer + sanitized
+	return fmt.Sprintf(emailCSP, imgSrc, host) + noReferrer + emailFont + sanitized
 }

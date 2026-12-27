@@ -37,21 +37,32 @@
     }
     .message-row:hover {
         background-color: var(--color-surface-hover);
+        box-shadow: inset 2px 0 0 var(--color-border);
     }
     .message-row-item {
         border-bottom: 1px solid var(--color-border);
         padding: 0.5rem 1rem;
     }
-    .message-row-item-subject {
-        font-weight: 600;
-    }
     .message-row-item-header {
         display: flex;
-        flex-direction: row;
         justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+    }
+    .message-row-item-header time {
+        flex-shrink: 0;
+        color: var(--color-muted);
+        font-size: 0.875rem;
     }
     .message-row-item-author {
         color: var(--color-accent);
+        font-weight: 500;
+    }
+    .message-row-item-author,
+    .message-row-item-subject {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
     .message-row[aria-current="true"] {
         background: var(--color-surface-selected);
@@ -97,6 +108,15 @@
         gap: 0.5rem;
         border-bottom: 1px solid var(--color-border);
     }
+    .message-view-meta {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+    }
+    .message-view-meta time {
+        color: var(--color-muted);
+    }
     .message-view-address {
         color: var(--color-accent);
     }
@@ -128,6 +148,9 @@
         flex-direction: row;
         gap: 0.5rem;
         margin-top: 0.5rem;
+    }
+    .message-view-buttons:empty {
+        display: none;
     }
 
     .message-view-body-text,

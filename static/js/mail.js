@@ -1,3 +1,8 @@
+function closeMessage() {
+  document.querySelector("#reader").innerHTML =
+    '<p class="mail-reader-empty">Select a message to read</p>';
+}
+
 document.addEventListener("htmx:beforeRequest", (e) => {
   const row = e.detail.elt.closest(".message-row, .folder");
   if (!row) return; // not a message or folder select thing
@@ -10,6 +15,7 @@ document.addEventListener("htmx:beforeRequest", (e) => {
   if (row.matches(".folder")) {
     document.querySelector(".mail-list-header h1").textContent =
       row.textContent.trim();
+    closeMessage();
   }
 });
 
@@ -23,8 +29,7 @@ document.addEventListener("htmx:beforeSwap", (e) => {
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".message-view-mobile-back")) return;
 
-  document.querySelector("#reader").innerHTML =
-    '<p class="mail-reader-empty">Select a message to read</p>';
+  closeMessage();
   document
     .querySelector(".message-row[aria-current]")
     ?.removeAttribute("aria-current");
