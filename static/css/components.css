@@ -54,11 +54,7 @@
         color: var(--color-accent);
     }
     .message-row[aria-current="true"] {
-        background: color-mix(
-            in oklch,
-            var(--color-surface),
-            var(--color-accent) 12%
-        );
+        background: var(--color-surface-selected);
         box-shadow: inset 4px 0 0 var(--color-accent); /* unlike a border, doesn't push the content */
     }
 
@@ -74,6 +70,20 @@
         display: grid;
         min-height: 0;
         overflow-y: auto;
+    }
+    .message-view-body-html iframe {
+        display: block;
+        color-scheme: light; /* emails expect a white page, even in dark mode */
+    }
+    .message-view-attachments {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        padding: 0.75rem 1rem;
+        border-top: 1px solid var(--color-border);
+        max-height: 30%;
+        overflow-y: auto;
+        overflow-wrap: anywhere;
     }
     .message-view-mobile-actions {
         display: none; /* only shown on small screens, see mail.css */
@@ -120,12 +130,19 @@
         margin-top: 0.5rem;
     }
 
-    .message-view-body-text {
+    .message-view-body-text,
+    .message-view-body-html {
         background-color: var(--color-surface);
         border-radius: 0.5rem;
         margin: 1rem;
-        padding: 0.5rem;
         border: 1px solid var(--color-border);
+    }
+    .message-view-body-html {
+        background-color: white;
+        overflow: hidden;
+    }
+    .message-view-body-text {
+        padding: 0.5rem;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
     }

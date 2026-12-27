@@ -104,17 +104,11 @@ func NewPool(load CredsLoader, idleTTL time.Duration) *Pool {
 // retry is a boolean because it should only be used for read only operations or operations that can be retried safely (2 append commands in a row isn't nice)
 func (p *Pool) With(ctx context.Context, userID uuid.UUID, fn func(*imapclient.Client) error, retry bool) error {
 	for {
-		e := p.get(userID)
-		e.mu.Lock()
-		if e.evicted {
+		reused, evicted, err := p.attempt(ctx, userID, p.get(userID), fn)
+		if evicted {
 			// if it got evicted while we were waiting, we try again
-			e.mu.Unlock()
 			continue
 		}
-
-		reused := e.client != nil // check if the client isn't nil, if it has already been instancied
-		err := p.run(ctx, userID, e, fn)
-		e.mu.Unlock()
 
 		// only retry when the connection itself failed, not when the server said nope,
 		// and not when we just connected (a fresh connection would fail the same way mmmh)
@@ -124,6 +118,29 @@ func (p *Pool) With(ctx context.Context, userID uuid.UUID, fn func(*imapclient.C
 		}
 		return err
 	}
+}
+
+// attempt locks the entry and runs fn once. The unlock is deferred so a panic in fn can't leave the user locked out.
+func (p *Pool) attempt(ctx context.Context, userID uuid.UUID, e *entry, fn func(*imapclient.Client) error) (reused, evicted bool, err error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	if e.evicted {
+		return false, true, nil
+	}
+
+	finished := false
+	defer func() {
+		if !finished {
+			// fn panicked, the connection may be halfway through a command so don't reuse it
+			p.evictLocked(userID, e)
+		}
+	}()
+
+	reused = e.client != nil // check if the client isn't nil, if it has already been instancied
+	err = p.run(ctx, userID, e, fn)
+	finished = true
+	return reused, false, err
 }
 
 // closes the user's if it exists + removes it from the pool

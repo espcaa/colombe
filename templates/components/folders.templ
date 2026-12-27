@@ -1,0 +1,23 @@
+package components
+
+import (
+	"github.com/duvlsag-mail/webmail/internal/mail"
+	"net/url"
+)
+
+templ Folders(folders []mail.Folder, current string) {
+	for _, f := range folders {
+		<button
+			class="folder"
+			hx-get={ "/mail/list?folder=" + url.QueryEscape(f.ImapName) }
+			hx-push-url={ "/mail?folder=" + url.QueryEscape(f.ImapName) }
+			hx-target="#messages"
+			hx-sync="#messages:replace"
+			if f.ImapName == current {
+				aria-current="true"
+			}
+		>
+			{ f.Name }
+		</button>
+	}
+}
