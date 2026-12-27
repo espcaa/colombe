@@ -1,10 +1,15 @@
 package mail
 
-import "github.com/microcosm-cc/bluemonday"
+import (
+	"fmt"
+	"html"
+	"strings"
+
+	"github.com/microcosm-cc/bluemonday"
+)
 
 const (
-	emailCSP           = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: cid:; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">`
-	emailCSPWithImages = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data: cid:; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">`
+	emailCSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src %s; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">`
 
 	// don't tell image hosts which page the request came from
 	noReferrer = `<meta name="referrer" content="no-referrer">`
@@ -47,21 +52,29 @@ func emailPolicy() *bluemonday.Policy {
 		"overflow", "opacity", "table-layout",
 	).Globally()
 
+	// embedded images
+	p.AllowURLSchemes("cid")
+
 	// links open in a new tab, with noopener added automatically
 	p.AddTargetBlankToFullyQualifiedLinks(true)
 
 	return p
 }
 
-func SanitizeHTML(htmlBody string, allowImages bool) string {
+func SanitizeHTML(htmlBody string, allowImages bool, host string, images map[string]string) string {
 	// bluemonday step
 	sanitized := policy.Sanitize(htmlBody)
 
-	// add the csp, there's always one, allowImages only opens img-src to https
-	csp := emailCSP
-	if allowImages {
-		csp = emailCSPWithImages
+	for id, url := range images {
+		sanitized = strings.ReplaceAll(sanitized, `src="cid:`+html.EscapeString(id)+`"`, `src="`+html.EscapeString(url)+`"`)
 	}
 
-	return csp + noReferrer + sanitized
+	// add the csp, there's always one, allowImages only opens img-src to https
+	// 'self' doesn't work in firefox's srcdoc iframes, so use the host (http:// also allows https)
+	imgSrc := "data: http://" + host + "/mail/attachment"
+	if allowImages {
+		imgSrc += " https:"
+	}
+
+	return fmt.Sprintf(emailCSP, imgSrc) + noReferrer + sanitized
 }

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log"
@@ -89,7 +90,7 @@ func (h *MailHandler) HandleMessageView(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	templ.Handler(components.MessageView(msg, folder, allowImages)).ServeHTTP(w, r)
+	templ.Handler(components.MessageView(msg, folder, allowImages, r.Host)).ServeHTTP(w, r)
 }
 
 func (h *MailHandler) HandleHome(w http.ResponseWriter, r *http.Request) {
@@ -131,8 +132,16 @@ func (h *MailHandler) HandleAttachment(w http.ResponseWriter, r *http.Request) {
 
 	started := false
 
+	// embedded images are small, don't open a connection for each of them
+	fetch := h.pool.Download
+	if q.Has("inline") {
+		fetch = func(ctx context.Context, userID uuid.UUID, fn func(*imapclient.Client) error) error {
+			return h.pool.With(ctx, userID, fn, false)
+		}
+	}
+
 	// stream the attachment to not hold it in ram
-	err = h.pool.With(
+	err = fetch(
 		r.Context(),
 		userID,
 		func(c *imapclient.Client) error {
@@ -142,6 +151,9 @@ func (h *MailHandler) HandleAttachment(w http.ResponseWriter, r *http.Request) {
 				})
 
 				w.Header().Set("Content-Type", "application/octet-stream")
+				if a.Inline {
+					w.Header().Set("Content-Type", a.MIMEType)
+				}
 				w.Header().Set("Content-Disposition", disposition)
 				w.Header().Set("X-Content-Type-Options", "nosniff")
 				w.Header().Set("Cache-Control", "private, no-store")
@@ -151,7 +163,6 @@ func (h *MailHandler) HandleAttachment(w http.ResponseWriter, r *http.Request) {
 				return err
 			})
 		},
-		false, // we don't want to retry halfway through a download
 	)
 
 	if err != nil {

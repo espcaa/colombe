@@ -310,18 +310,17 @@ func decodeBody(raw []byte, p *imap.BodyStructureSinglePart) (string, error) {
 }
 
 func isAttachment(p *imap.BodyStructureSinglePart) bool {
-	if d := p.Disposition(); d != nil {
-		switch strings.ToLower(d.Value) {
-		case "attachment":
-			return true
-		case "inline":
-			return false
-		}
+	if isInlineImage(p) {
+		return false
 	}
+	d := p.Disposition()
+	return (d != nil && strings.EqualFold(d.Value, "attachment")) ||
+		p.Filename() != "" ||
+		!strings.HasPrefix(p.MediaType(), "text/")
+}
 
-	if p.Filename() != "" && p.ID == "" {
-		return true
-	}
-
-	return false
+func isInlineImage(p *imap.BodyStructureSinglePart) bool {
+	d := p.Disposition()
+	return p.ID != "" && strings.HasPrefix(p.MediaType(), "image/") &&
+		(d == nil || !strings.EqualFold(d.Value, "attachment"))
 }

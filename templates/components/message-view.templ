@@ -31,7 +31,7 @@ templ addressLine(label string, addrs []mail.Address) {
 	}
 }
 
-templ MessageView(message mail.Message, folder string, allowImages bool) {
+templ MessageView(message mail.Message, folder string, allowImages bool, host string) {
 	<article class="message-view">
 		<div class="message-view-mobile-actions">
 			<button type="button" class="message-view-mobile-back">
@@ -74,7 +74,7 @@ templ MessageView(message mail.Message, folder string, allowImages bool) {
 			if message.HTMLBody != "" {
 				<div class="message-view-body-html">
 					// allow same origin requests to the attachment api
-					<iframe sandbox="allow-same-origin" srcdoc={ templ.Raw(mail.SanitizeHTML(message.HTMLBody, allowImages)) }></iframe>
+					<iframe sandbox="allow-same-origin" srcdoc={ templ.Raw(mail.SanitizeHTML(message.HTMLBody, allowImages, host, inlineImages(message, folder))) }></iframe>
 				</div>
 			}
 		</div>
@@ -101,6 +101,16 @@ templ AttachmentsView(attachments []mail.Attachment, folder, id string) {
 			}
 		</form>
 	}
+}
+
+func inlineImages(message mail.Message, folder string) map[string]string {
+	images := map[string]string{}
+	for _, a := range message.Attachments {
+		if a.Inline {
+			images[a.ContentID] = fmt.Sprintf("/mail/attachment?inline=1&folder=%s&id=%d&part=%s", url.QueryEscape(folder), message.UID, formatPart(a.Part))
+		}
+	}
+	return images
 }
 
 func formatPart(part []int) string {

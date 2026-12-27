@@ -64,6 +64,27 @@ func TestFetchAttachmentMissingMessage(t *testing.T) {
 	}
 }
 
+func TestDownloadDoesNotBlockOtherRequests(t *testing.T) {
+	p := newTestPool(t)
+	userID := uuid.New()
+
+	err := p.Download(t.Context(), userID, func(*imapclient.Client) error {
+		done := make(chan error, 1)
+		go func() {
+			done <- p.With(context.Background(), userID, func(c *imapclient.Client) error { return c.Noop().Wait() }, false)
+		}()
+		select {
+		case err := <-done:
+			return err
+		case <-time.After(5 * time.Second):
+			return errors.New("blocked by the download")
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestPoolUsableAfterPanic(t *testing.T) {
 	p := newTestPool(t)
 	userID := uuid.New()

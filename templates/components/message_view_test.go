@@ -23,7 +23,7 @@ func TestMessageAttachments(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			msg := mail.Message{TextBody: "Hello", HTMLBody: "<p>Hello</p>", Attachments: tc.files}
 			var out strings.Builder
-			if err := MessageView(msg, "INBOX", false).Render(t.Context(), &out); err != nil {
+			if err := MessageView(msg, "INBOX", false, "localhost").Render(t.Context(), &out); err != nil {
 				t.Fatal(err)
 			}
 			html := out.String()

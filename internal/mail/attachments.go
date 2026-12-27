@@ -56,7 +56,7 @@ func FetchAttachment(
 		return true
 	})
 
-	if target == nil || !isAttachment(target) {
+	if target == nil || (!isAttachment(target) && !isInlineImage(target)) {
 		return ErrMessageNotFound
 	}
 
@@ -65,6 +65,7 @@ func FetchAttachment(
 		MIMEType: target.MediaType(),
 		Size:     target.Size,
 		Part:     slices.Clone(part),
+		Inline:   isInlineImage(target),
 	}
 
 	section := &imap.FetchItemBodySection{

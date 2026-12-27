@@ -100,7 +100,7 @@ func addressLine(label string, addrs []mail.Address) templ.Component {
 	})
 }
 
-func MessageView(message mail.Message, folder string, allowImages bool) templ.Component {
+func MessageView(message mail.Message, folder string, allowImages bool, host string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -236,9 +236,9 @@ func MessageView(message mail.Message, folder string, allowImages bool) templ.Co
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var9 string
-			templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewSrcdocExpression(templ.Raw(mail.SanitizeHTML(message.HTMLBody, allowImages))).Resolve(ctx)
+			templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewSrcdocExpression(templ.Raw(mail.SanitizeHTML(message.HTMLBody, allowImages, host, inlineImages(message, folder)))).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/message-view.templ`, Line: 77, Col: 109}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/message-view.templ`, Line: 77, Col: 146}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
 			if templ_7745c5c3_Err != nil {
@@ -374,6 +374,16 @@ func AttachmentsView(attachments []mail.Attachment, folder, id string) templ.Com
 		}
 		return nil
 	})
+}
+
+func inlineImages(message mail.Message, folder string) map[string]string {
+	images := map[string]string{}
+	for _, a := range message.Attachments {
+		if a.Inline {
+			images[a.ContentID] = fmt.Sprintf("/mail/attachment?inline=1&folder=%s&id=%d&part=%s", url.QueryEscape(folder), message.UID, formatPart(a.Part))
+		}
+	}
+	return images
 }
 
 func formatPart(part []int) string {

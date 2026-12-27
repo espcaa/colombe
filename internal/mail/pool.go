@@ -295,3 +295,22 @@ func isTransportErr(err error) bool {
 	var imapErr *imap.Error
 	return !errors.As(err, &imapErr)
 }
+
+// Download runs fn on its own connection, so a long download doesn't block the user's other requests
+func (p *Pool) Download(ctx context.Context, userID uuid.UUID, fn func(*imapclient.Client) error) error {
+	creds, err := p.load(ctx, userID)
+	if err != nil {
+		return err
+	}
+
+	conn, err := p.Login(ctx, creds)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+
+	// stop if the user cancels the download
+	defer context.AfterFunc(ctx, func() { conn.Close() })()
+
+	return fn(conn.imapclient)
+}
