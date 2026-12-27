@@ -1,10 +1,12 @@
 package components
 
-templ MailError() {
+import "net/url"
+
+templ MailError(folder string) {
 	<div class="mail-error">
-		<p>Couldn't load your inbox.</p>
+		<p>Couldn't load this folder.</p>
 		<button
-			hx-get="/mail/list?folder=INBOX"
+			hx-get={ "/mail/list?folder=" + url.QueryEscape(folder) }
 			hx-target="#messages"
 			hx-swap="innerHTML"
 		>

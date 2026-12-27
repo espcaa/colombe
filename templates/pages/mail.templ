@@ -2,18 +2,28 @@ package pages
 
 import "github.com/duvlsag-mail/webmail/templates/layouts"
 import "github.com/duvlsag-mail/webmail/internal/icons"
+import "net/url"
 
-templ Mail() {
+templ Mail(folder string) {
 	@layouts.Base("Mail", []string{"/static/css/pages/mail.css"}) {
 		<div class="mail-layout">
+			<section class="mail-folders">
+				<div id="folders" hx-get={ "/mail/folders?folder=" + url.QueryEscape(folder) } hx-trigger="load"></div>
+			</section>
 			<section class="mail-list">
 				<header class="mail-list-header">
-					<h1>Inbox</h1>
+					<h1>
+						if folder == "INBOX" {
+							Inbox
+						} else {
+							{ folder }
+						}
+					</h1>
 					<form method="POST" action="/logout">
 						<button type="submit">@icons.Icon("log-out")</button>
 					</form>
 				</header>
-				<div id="messages" hx-get="/mail/list?folder=INBOX" hx-trigger="load">
+				<div id="messages" hx-get={ "/mail/list?folder=" + url.QueryEscape(folder) } hx-trigger="load">
 					<div class="mail-loading">
 						<p>Loading…</p>
 					</div>

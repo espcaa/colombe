@@ -51,7 +51,7 @@ func (h *MailHandler) HandleMessageList(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		// never send err to the client: htmx swaps 500s in as html and err can contain text from an email
 		log.Printf("failed to fetch messages: %v", err)
-		templ.Handler(components.MailError(), templ.WithStatus(http.StatusInternalServerError)).ServeHTTP(w, r)
+		templ.Handler(components.MailError(folder), templ.WithStatus(http.StatusInternalServerError)).ServeHTTP(w, r)
 		return
 	}
 	templ.Handler(components.MessageRows(folder, msgs, next)).ServeHTTP(w, r)
@@ -93,9 +93,12 @@ func (h *MailHandler) HandleMessageView(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *MailHandler) HandleHome(w http.ResponseWriter, r *http.Request) {
+	folder := r.URL.Query().Get("folder")
+	if folder == "" {
+		folder = "INBOX"
+	}
 
-	handler := templ.Handler(pages.Mail())
-	handler.ServeHTTP(w, r)
+	templ.Handler(pages.Mail(folder)).ServeHTTP(w, r)
 }
 
 func (h *MailHandler) HandleAttachment(w http.ResponseWriter, r *http.Request) {
@@ -166,4 +169,22 @@ func (h *MailHandler) HandleAttachment(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to fetch attachment", http.StatusInternalServerError)
 	}
 
+}
+
+func (h *MailHandler) HandleFolders(w http.ResponseWriter, r *http.Request) {
+	userID := r.Context().Value(userIDKey).(uuid.UUID)
+
+	var folders []mail.Folder
+	err := h.pool.With(r.Context(), userID, func(c *imapclient.Client) error {
+		var err error
+		folders, err = mail.FetchFolders(c)
+		return err
+	}, true)
+	if err != nil {
+		log.Printf("failed to fetch folders: %v", err)
+		http.Error(w, "Failed to fetch folders", http.StatusInternalServerError)
+		return
+	}
+
+	templ.Handler(components.Folders(folders, r.URL.Query().Get("folder"))).ServeHTTP(w, r)
 }
