@@ -178,10 +178,12 @@
         cursor: pointer;
     }
 
-    .message-view:has(.message-body-toggle input:not(:checked))
-        .message-view-body-text,
-    .message-view:has(.message-body-toggle input:checked)
-        .message-view-body-html {
+    .message-view:has(> .message-view-header input:not(:checked))
+        > .message-view-body
+        > .message-view-body-text,
+    .message-view:has(> .message-view-header input:checked)
+        > .message-view-body
+        > .message-view-body-html {
         display: none;
     }
 
@@ -190,7 +192,7 @@
         display: none;
     }
 
-    /* older messages of the conversation */
+    /* other messages of the conversation */
     .thread-card {
         position: relative;
         margin: 2.25rem 1rem;
@@ -204,10 +206,18 @@
         height: 0.75rem;
         background: var(--color-border);
     }
-    .thread-card > summary {
+    .message-view-header + .thread-card {
+        margin-top: 1rem;
+    }
+    .message-view-header + .thread-card::before {
+        display: none;
+    }
+    .thread-card > .message-row-item-header {
         padding: 0.75rem 1rem;
         border-radius: 0.5rem;
         background: var(--color-surface);
+    }
+    .thread-card > summary {
         cursor: pointer;
     }
     .thread-card > summary:hover {
@@ -222,6 +232,12 @@
     }
     .thread-card .message-view-body > * {
         margin: 0.5rem 0 0;
+    }
+    .thread-card:has(+ .message-view-body) {
+        margin-bottom: 0;
+    }
+    .thread-card + .message-view-body > * {
+        margin-top: 0.5rem;
     }
 
     /* small animations*/

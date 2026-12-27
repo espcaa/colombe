@@ -99,7 +99,7 @@ func (h *MailHandler) HandleMessageView(w http.ResponseWriter, r *http.Request) 
 	templ.Handler(components.MessageView(msg, folder, allowImages, r.Host)).ServeHTTP(w, r)
 }
 
-// the older messages of the conversation, loaded after the message
+// the other messages of the conversation, loaded after the message
 func (h *MailHandler) HandleThread(w http.ResponseWriter, r *http.Request) {
 	userID := r.Context().Value(userIDKey).(uuid.UUID)
 
@@ -128,7 +128,7 @@ func (h *MailHandler) HandleThread(w http.ResponseWriter, r *http.Request) {
 	opened := slices.IndexFunc(msgs, func(m mail.MessageSummary) bool {
 		return m.Folder == folder && m.UID == uint32(uid)
 	})
-	templ.Handler(components.Thread(msgs[opened+1:])).ServeHTTP(w, r)
+	templ.Handler(components.Thread(msgs, opened)).ServeHTTP(w, r)
 }
 
 func (h *MailHandler) HandleHome(w http.ResponseWriter, r *http.Request) {
