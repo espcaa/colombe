@@ -144,6 +144,9 @@ templ threadSummary(m mail.MessageSummary, me string) {
 // the sender, or the people you wrote to if it's your own email
 func replyTo(m mail.MessageSummary, me string) string {
 	to := m.From
+	if len(m.ReplyTo) > 0 {
+		to = m.ReplyTo
+	}
 	if len(m.From) > 0 && strings.EqualFold(m.From[0].Email, me) {
 		to = m.To
 	}

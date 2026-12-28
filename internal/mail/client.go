@@ -223,6 +223,7 @@ func toSummary(m *imapclient.FetchMessageBuffer) MessageSummary {
 		s.Subject = m.Envelope.Subject
 		s.From = toAddresses(m.Envelope.From)
 		s.To = toAddresses(m.Envelope.To)
+		s.ReplyTo = toAddresses(m.Envelope.ReplyTo)
 
 		s.Thread = m.Envelope.MessageID
 		if len(m.Envelope.InReplyTo) > 0 {

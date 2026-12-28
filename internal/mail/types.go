@@ -13,6 +13,7 @@ type MessageSummary struct {
 	Thread  string // id of the first message
 	From    []Address
 	To      []Address
+	ReplyTo []Address
 	Subject string
 	Date    time.Time
 }
