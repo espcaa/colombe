@@ -170,7 +170,8 @@
     .message-view-body-text blockquote {
         margin: 0;
         padding-left: 0.75rem;
-        border-left: 2px solid color-mix(in oklab, var(--color-accent) 40%, transparent);
+        border-left: 2px solid
+            color-mix(in oklab, var(--color-accent) 40%, transparent);
     }
     .message-view-body-text summary {
         width: fit-content;
@@ -194,31 +195,20 @@
 
     /* other messages of the conversation */
     .thread-card {
-        position: relative;
-        margin: 2.25rem 1rem;
-    }
-    .thread-card::before {
-        content: "";
-        position: absolute;
-        bottom: calc(100% + 0.75rem);
-        left: 50%;
-        width: 2px;
-        height: 0.75rem;
-        background: var(--color-border);
-    }
-    .message-view-header + .thread-card {
-        margin-top: 1rem;
-    }
-    .message-view-header + .thread-card::before {
-        display: none;
-    }
-    .thread-card > .message-row-item-header {
-        padding: 0.75rem 1rem;
+        margin: 1rem;
+        border: 1px solid var(--color-border);
         border-radius: 0.5rem;
         background: var(--color-surface);
     }
+    .thread-card > .message-row-item-header {
+        padding: 0.75rem 1rem;
+    }
     .thread-card > summary {
+        border-radius: inherit;
         cursor: pointer;
+    }
+    .thread-card[open] > summary {
+        border-radius: 0.5rem 0.5rem 0 0;
     }
     .thread-card > summary:hover {
         background: var(--color-surface-hover);
@@ -227,17 +217,36 @@
         display: none; /* the summary already says who and when */
     }
     .thread-card .message-view-header {
-        padding: 0;
+        padding: 0 1rem;
         border: none;
     }
+    .thread-card .message-view-buttons {
+        margin: 0 0 0.75rem;
+    }
+
     .thread-card .message-view-body > * {
-        margin: 0.5rem 0 0;
+        margin: 0;
+        border-width: 1px 0 0;
+        border-radius: 0 0 0.5rem 0.5rem;
     }
     .thread-card:has(+ .message-view-body) {
+        background: var(--color-surface-selected);
         margin-bottom: 0;
+        border-bottom: none;
+        border-radius: 0.5rem 0.5rem 0 0;
     }
     .thread-card + .message-view-body > * {
-        margin-top: 0.5rem;
+        margin-top: 0;
+        border-radius: 0 0 0.5rem 0.5rem;
+    }
+
+    .thread-card .message-view-body-text,
+    .thread-card + .message-view-body .message-view-body-text {
+        padding: 0.75rem 1rem;
+    }
+    .thread-card .message-view-body-html,
+    .thread-card + .message-view-body .message-view-body-html {
+        padding: 0 0.5rem;
     }
 
     /* small animations*/
