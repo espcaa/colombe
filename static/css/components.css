@@ -167,7 +167,8 @@
         margin: 0.5rem 0;
         white-space: pre-wrap;
     }
-    .message-view-body-text blockquote {
+    .message-view-body-text blockquote,
+    .composer-body blockquote {
         margin: 0;
         padding-left: 0.75rem;
         border-left: 2px solid
@@ -194,13 +195,16 @@
     }
 
     /* other messages of the conversation */
-    .thread-card {
+    .thread-card,
+    .composer {
         margin: 1rem;
         border: 1px solid var(--color-border);
         border-radius: 0.5rem;
         background: var(--color-surface);
     }
     .thread-card > .message-row-item-header {
+        align-items: center;
+        gap: 0.75rem;
         padding: 0.75rem 1rem;
     }
     .thread-card > summary {
@@ -224,6 +228,18 @@
         margin: 0 0 0.75rem;
     }
 
+    .thread-card .reply-button {
+        margin: -0.25rem -0.5rem -0.25rem 0;
+    }
+    .thread-card .message-view-header,
+    .message-view:has(> .thread-card + .message-view-body)
+        > .message-view-header {
+        .reply-button,
+        .message-view-buttons:not(:has(> :not(.reply-button))) {
+            display: none;
+        }
+    }
+
     .chip {
         padding: 0.25rem 0.5rem;
         border-radius: 0.375rem;
@@ -233,12 +249,8 @@
         font-weight: 500;
         line-height: 1;
     }
-    .thread-card .chip {
-        margin-left: auto; /* next to the time */
-    }
     .thread-card time {
-        min-width: 3.75rem;
-        text-align: right;
+        margin-left: auto;
     }
 
     .thread-card .message-view-body > * {
@@ -266,10 +278,64 @@
         padding: 0 0.5rem;
     }
 
+    .composer-field {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        height: 3rem;
+        padding: 0 0.25rem 0 1rem;
+        border-bottom: 1px solid var(--color-border);
+    }
+    .composer-field label {
+        color: var(--color-muted);
+    }
+    .composer-field input {
+        flex: 1;
+        min-width: 0;
+        border: none;
+        outline: none;
+        background: none;
+        color: inherit;
+    }
+    .composer-body {
+        min-height: 10rem;
+        padding: 0.75rem 1rem;
+        outline: none;
+        overflow-wrap: anywhere;
+    }
+    .composer:focus-within {
+        border-color: var(--color-accent);
+    }
+    .composer-body ul {
+        padding-left: 1.5rem;
+    }
+    .composer-body a {
+        color: var(--color-accent);
+        text-decoration: underline;
+    }
+    .composer-actions {
+        position: sticky; /* always reachable in a long email */
+        bottom: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        padding: 0.5rem;
+        border-top: 1px solid var(--color-border);
+        border-radius: 0 0 0.5rem 0.5rem;
+        background: var(--color-surface);
+    }
+    .composer-actions [aria-pressed="true"] {
+        background: var(--color-surface-selected);
+    }
+    .composer-send {
+        margin-left: auto;
+    }
+
     /* small animations*/
     @media (prefers-reduced-motion: no-preference) {
         .thread-card,
-        .thread-card .message-view {
+        .thread-card .message-view,
+        .composer {
             animation: appear 0.25s ease-out;
         }
     }

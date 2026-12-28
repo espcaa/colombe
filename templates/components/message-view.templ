@@ -32,7 +32,7 @@ templ addressLine(label string, addrs []mail.Address) {
 	}
 }
 
-templ MessageView(message mail.Message, folder string, allowImages bool, host string) {
+templ MessageView(message mail.Message, folder string, allowImages bool, host string, me string) {
 	<div class="message-view-mobile-actions">
 		<button type="button" class="message-view-mobile-back">
 			@icons.Icon("chevron-left")
@@ -51,6 +51,7 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 				<time datetime={ message.Date.Format(time.RFC3339) }>{ message.Date.Local().Format("Jan 2, 2006 15:04") }</time>
 			</div>
 			<div class="message-view-buttons" id={ "buttons-" + id }>
+				@replyButton(message.MessageSummary, me)
 				if message.HTMLBody != "" && message.TextBody != "" {
 					<label class="message-body-toggle">
 						<input type="checkbox" class="visually-hidden"/>
@@ -137,6 +138,26 @@ templ threadSummary(m mail.MessageSummary, me string) {
 		<span class="chip">You</span>
 	}
 	<time datetime={ m.Date.Format(time.RFC3339) }>{ formatDate(m.Date, time.Now()) }</time>
+	@replyButton(m, me)
+}
+
+// the sender, or the people you wrote to if it's your own email
+func replyTo(m mail.MessageSummary, me string) string {
+	to := m.From
+	if len(m.From) > 0 && strings.EqualFold(m.From[0].Email, me) {
+		to = m.To
+	}
+	emails := make([]string, len(to))
+	for i, a := range to {
+		emails[i] = a.Email
+	}
+	return strings.Join(emails, ", ")
+}
+
+templ replyButton(m mail.MessageSummary, me string) {
+	<button type="button" class="reply-button" data-to={ replyTo(m, me) } data-subject={ "Re: " + strings.TrimPrefix(m.Subject, "Re: ") }>
+		@icons.Icon("reply") Reply
+	</button>
 }
 
 templ quotedText(text string, depth int) {

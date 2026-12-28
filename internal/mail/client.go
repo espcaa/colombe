@@ -281,7 +281,6 @@ func FetchMessage(c *imapclient.Client, folder string, uid uint32) (Message, err
 
 	if buf.Envelope != nil {
 		message.MessageID = buf.Envelope.MessageID
-		message.ReplyTo = toAddresses(buf.Envelope.ReplyTo)
 		message.Cc = toAddresses(buf.Envelope.Cc)
 	}
 

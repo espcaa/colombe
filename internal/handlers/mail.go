@@ -96,7 +96,11 @@ func (h *MailHandler) HandleMessageView(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	templ.Handler(components.MessageView(msg, folder, allowImages, r.Host)).ServeHTTP(w, r)
+	me, err := h.pool.Email(r.Context(), userID)
+	if err != nil {
+		log.Printf("failed to get the user's email: %v", err)
+	}
+	templ.Handler(components.MessageView(msg, folder, allowImages, r.Host, me)).ServeHTTP(w, r)
 }
 
 // the other messages of the conversation, loaded after the message

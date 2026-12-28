@@ -1,5 +1,6 @@
 package pages
 
+import "github.com/duvlsag-mail/webmail/templates/components"
 import "github.com/duvlsag-mail/webmail/templates/layouts"
 import "github.com/duvlsag-mail/webmail/internal/icons"
 import "net/url"
@@ -33,6 +34,9 @@ templ Mail(folder string) {
 				<p class="mail-reader-empty">Select a message to read</p>
 			</section>
 		</div>
+		<template id="composer">
+			@components.Composer()
+		</template>
 		<script src="/static/js/mail.js" defer></script>
 	}
 }

@@ -22,23 +22,13 @@ import (
 var ErrMaybeSent = errors.New("the email might have been sent")
 
 // sends a plain text reply and saves it in the sent folder
-func (p *Pool) Reply(ctx context.Context, userID uuid.UUID, original Message, text string) error {
+func (p *Pool) Reply(ctx context.Context, userID uuid.UUID, original Message, to []Address, subject, text string) error {
 	creds, err := p.load(ctx, userID)
 	if err != nil {
 		return err
 	}
 
-	to := original.ReplyTo
-	if len(to) == 0 {
-		to = original.From
-	}
-
-	// replying to your own email continues the conversation with the same people
-	if len(original.From) > 0 && strings.EqualFold(original.From[0].Email, creds.Username) {
-		to = original.To
-	}
-
-	raw, err := buildReply(original, creds.Username, to, text)
+	raw, err := buildReply(original, creds.Username, to, subject, text)
 	if err != nil {
 		return err
 	}
@@ -56,7 +46,7 @@ func (p *Pool) Reply(ctx context.Context, userID uuid.UUID, original Message, te
 	return nil
 }
 
-func buildReply(original Message, from string, to []Address, text string) ([]byte, error) {
+func buildReply(original Message, from string, to []Address, subject, text string) ([]byte, error) {
 	var h gomail.Header
 	h.SetDate(time.Now())
 	h.SetAddressList("From", []*gomail.Address{{Address: from}})
@@ -69,10 +59,7 @@ func buildReply(original Message, from string, to []Address, text string) ([]byt
 	}
 	h.SetAddressList("To", recipients)
 
-	h.SetSubject(original.Subject)
-	if !strings.HasPrefix(strings.ToLower(original.Subject), "re:") {
-		h.SetSubject("Re: " + original.Subject)
-	}
+	h.SetSubject(subject)
 
 	// what puts the reply in the right conversation
 	if original.MessageID != "" {

@@ -35,6 +35,11 @@
         background-color: var(--color-border);
     }
 
+    button:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+
     .visually-hidden {
         display: none;
     }
