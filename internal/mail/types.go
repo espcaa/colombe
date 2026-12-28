@@ -20,6 +20,8 @@ type MessageSummary struct {
 type Message struct {
 	Truncated bool
 	MessageSummary
+	MessageID   string
+	ReplyTo     []Address
 	Cc          []Address
 	TextBody    string
 	HTMLBody    string

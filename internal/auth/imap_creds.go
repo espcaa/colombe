@@ -40,6 +40,12 @@ func loadIMAPCreds(ctx context.Context, db *sqlc.Queries, masterKey []byte, user
 			Encryption:       res.ImapEncryption,
 			AllowInsecureTLS: res.AllowInsecureTls,
 		},
+		SMTP: mail.Config{
+			Host:             res.SmtpHost,
+			Port:             strconv.Itoa(int(res.SmtpPort)),
+			Encryption:       res.SmtpEncryption,
+			AllowInsecureTLS: res.AllowInsecureTls,
+		},
 		Username: res.Email,
 		Password: string(password),
 	}, nil
