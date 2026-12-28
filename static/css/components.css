@@ -204,7 +204,7 @@
         padding: 0.75rem 1rem;
     }
     .thread-card > summary {
-        border-radius: inherit;
+        border-radius: 0.5rem;
         cursor: pointer;
     }
     .thread-card[open] > summary {
@@ -222,6 +222,23 @@
     }
     .thread-card .message-view-buttons {
         margin: 0 0 0.75rem;
+    }
+
+    .chip {
+        padding: 0.25rem 0.5rem;
+        border-radius: 0.375rem;
+        background: var(--color-accent);
+        color: var(--color-surface); /* white, dark in dark mode */
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 1;
+    }
+    .thread-card .chip {
+        margin-left: auto; /* next to the time */
+    }
+    .thread-card time {
+        min-width: 3.75rem;
+        text-align: right;
     }
 
     .thread-card .message-view-body > * {

@@ -128,7 +128,12 @@ func (h *MailHandler) HandleThread(w http.ResponseWriter, r *http.Request) {
 	opened := slices.IndexFunc(msgs, func(m mail.MessageSummary) bool {
 		return m.Folder == folder && m.UID == uint32(uid)
 	})
-	templ.Handler(components.Thread(msgs, opened)).ServeHTTP(w, r)
+
+	me, err := h.pool.Email(r.Context(), userID)
+	if err != nil {
+		log.Printf("failed to get the user's email: %v", err)
+	}
+	templ.Handler(components.Thread(msgs, opened, me)).ServeHTTP(w, r)
 }
 
 func (h *MailHandler) HandleHome(w http.ResponseWriter, r *http.Request) {

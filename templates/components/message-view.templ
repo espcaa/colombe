@@ -103,36 +103,39 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 }
 
 // newer messages go between the header and the body of the opened one
-templ Thread(msgs []mail.MessageSummary, opened int) {
+templ Thread(msgs []mail.MessageSummary, opened int, me string) {
 	if opened > 0 {
 		<div hx-swap-oob={ "beforebegin:#" + messageID(msgs[opened].Folder, msgs[opened].UID) }>
-			@threadCards(msgs[:opened])
+			@threadCards(msgs[:opened], me)
 			<div class="thread-card">
 				<div class="message-row-item-header">
-					@threadSummary(msgs[opened])
+					@threadSummary(msgs[opened], me)
 				</div>
 			</div>
 		</div>
 	}
-	@threadCards(msgs[opened+1:])
+	@threadCards(msgs[opened+1:], me)
 }
 
-templ threadCards(msgs []mail.MessageSummary) {
+templ threadCards(msgs []mail.MessageSummary, me string) {
 	for _, m := range msgs {
 		<details class="thread-card">
 			<summary class="message-row-item-header" hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d", url.QueryEscape(m.Folder), m.UID) } hx-trigger="click once" hx-select=".message-view" hx-swap="afterend">
-				@threadSummary(m)
+				@threadSummary(m, me)
 			</summary>
 		</details>
 	}
 }
 
-templ threadSummary(m mail.MessageSummary) {
+templ threadSummary(m mail.MessageSummary, me string) {
 	<span class="message-row-item-author">
 		if len(m.From) > 0 {
 			{ formatAddress(m.From[0]) }
 		}
 	</span>
+	if len(m.From) > 0 && strings.EqualFold(m.From[0].Email, me) {
+		<span class="chip">You</span>
+	}
 	<time datetime={ m.Date.Format(time.RFC3339) }>{ formatDate(m.Date, time.Now()) }</time>
 }
 
