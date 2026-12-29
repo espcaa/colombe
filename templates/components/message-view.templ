@@ -97,8 +97,8 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 					</div>
 				}
 			</div>
+			@AttachmentsView(message.Attachments, folder, fmt.Sprint(message.UID))
 		</div>
-		@AttachmentsView(message.Attachments, folder, fmt.Sprint(message.UID))
 	</article>
 	<div
 		hx-get={ fmt.Sprintf("/mail/thread?folder=%s&id=%d&thread=%s", url.QueryEscape(folder), message.UID, url.QueryEscape(message.Thread)) }

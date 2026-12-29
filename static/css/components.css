@@ -193,11 +193,13 @@
         margin: -0.25rem -0.5rem -0.25rem 0;
     }
 
-    /* the message that was clicked, its name is only needed when there's a newer one above */
+    /* the message that was clicked, its name is only needed when there are other ones */
     .opened > .message-row-item-header {
         display: none;
     }
-    .thread-card ~ .opened > .message-row-item-header {
+    .message-view:has(> .thread-card ~ .opened, ~ .thread-card)
+        > .opened
+        > .message-row-item-header {
         display: flex;
         border-bottom: 1px solid var(--color-border);
         background: var(--color-surface-selected);
@@ -222,7 +224,8 @@
 
     /* the cards already have a reply button */
     .thread-card .message-view-header,
-    .message-view:has(> .thread-card ~ .opened) > .message-view-header {
+    .message-view:has(> .thread-card ~ .opened, ~ .thread-card)
+        > .message-view-header {
         .reply-button,
         .message-view-buttons:not(:has(> :not(.reply-button))) {
             display: none;
