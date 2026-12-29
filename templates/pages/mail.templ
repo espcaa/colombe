@@ -23,6 +23,7 @@ templ Mail(folder string) {
 							{ folder }
 						}
 					</h1>
+					<button type="button" class="new-email">@icons.Icon("square-pen") New email</button>
 				</header>
 				<div id="messages" hx-get={ "/mail/list?folder=" + url.QueryEscape(folder) } hx-trigger="load">
 					<div class="mail-loading">

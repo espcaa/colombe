@@ -118,11 +118,15 @@ templ Thread(msgs []mail.MessageSummary, opened int, me string) {
 	@threadCards(msgs[opened+1:], me)
 }
 
-// the reply that was just sent goes on top
-templ Sent(m mail.MessageSummary) {
-	if m.UID != 0 {
+// a reply goes on top of the conversation, a new message goes in the reader
+templ Sent(m mail.MessageSummary, isReply bool) {
+	if m.UID != 0 && isReply {
 		<div hx-swap-oob="afterend:#reader > .message-view > .message-view-header">
 			@threadCards([]mail.MessageSummary{m}, m.From[0].Email)
+		</div>
+	} else if m.UID != 0 {
+		<div hx-swap-oob="innerHTML:#reader">
+			<p class="mail-reader-empty" hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d", url.QueryEscape(m.Folder), m.UID) } hx-trigger="load" hx-target="#reader">Loading…</p>
 		</div>
 	}
 }

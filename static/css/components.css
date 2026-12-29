@@ -258,6 +258,15 @@
         outline: none;
         overflow-wrap: anywhere;
     }
+    /* new emails are as tall as the reader */
+    #reader > .composer {
+        display: flex;
+        flex-direction: column;
+        min-height: calc(100% - 2rem); /* its margins */
+    }
+    #reader > .composer > .composer-body {
+        flex: 1;
+    }
     .composer:focus-within {
         border-color: var(--color-accent);
     }

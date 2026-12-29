@@ -26,15 +26,15 @@ var ErrMaybeSent = errors.New("the email might have been sent")
 // embedded images would have to be attached again
 var embeddedImage = regexp.MustCompile(`<img [^>]*src="cid:[^>]*>`)
 
-// sends a reply and saves it in the sent folder
-func (p *Pool) Reply(ctx context.Context, userID uuid.UUID, original Message, to []Address, subject, text, htmlBody string) (MessageSummary, error) {
+// sends an email and saves it in the sent folder, original is empty if it's not a reply
+func (p *Pool) Send(ctx context.Context, userID uuid.UUID, original Message, to []Address, subject, text, htmlBody string) (MessageSummary, error) {
 	creds, err := p.load(ctx, userID)
 	if err != nil {
 		return MessageSummary{}, err
 	}
 
 	sent := MessageSummary{From: []Address{{Email: creds.Username}}, To: to, Subject: subject, Date: time.Now()}
-	raw, err := buildReply(original, sent, text, htmlBody)
+	raw, err := buildEmail(original, sent, text, htmlBody)
 	if err != nil {
 		return MessageSummary{}, err
 	}
@@ -53,21 +53,21 @@ func (p *Pool) Reply(ctx context.Context, userID uuid.UUID, original Message, to
 		return err
 	})
 	if err != nil {
-		log.Printf("reply sent but not saved: %v", err)
+		log.Printf("email sent but not saved: %v", err)
 	}
 	return sent, nil
 }
 
-func buildReply(original Message, reply MessageSummary, text, htmlBody string) ([]byte, error) {
-	from := reply.From[0].Email
+func buildEmail(original Message, email MessageSummary, text, htmlBody string) ([]byte, error) {
+	from := email.From[0].Email
 
 	var h gomail.Header
-	h.SetDate(reply.Date)
+	h.SetDate(email.Date)
 	h.SetAddressList("From", []*gomail.Address{{Address: from}})
-	h.SetSubject(reply.Subject)
+	h.SetSubject(email.Subject)
 
-	to := make([]*gomail.Address, len(reply.To))
-	for i, a := range reply.To {
+	to := make([]*gomail.Address, len(email.To))
+	for i, a := range email.To {
 		to[i] = &gomail.Address{Name: a.Name, Address: a.Email}
 	}
 	h.SetAddressList("To", to)

@@ -22,17 +22,24 @@ function composerText() {
   return document.querySelector("#reader .composer-body")?.textContent.trim();
 }
 
-async function startReply(button) {
+// a reply if the button has data about an email, a new email otherwise
+async function startComposer(button) {
   const composer = document
     .querySelector("#composer")
     .content.firstElementChild.cloneNode(true);
   for (const name in button.dataset)
     composer.elements[name].value = button.dataset[name];
 
-  // on top of the email it replies to
-  const card =
-    button.closest(".thread-card") ?? document.querySelector("#reader .opened");
-  card.before(composer);
+  if (button.matches(".new-email")) {
+    closeMessage();
+    document.querySelector("#reader").replaceChildren(composer);
+  } else {
+    // on top of the email it replies to
+    const card =
+      button.closest(".thread-card") ??
+      document.querySelector("#reader .opened");
+    card.before(composer);
+  }
   htmx.process(composer);
   composer.scrollIntoView({ block: "nearest" });
   await Promise.all([
@@ -47,7 +54,7 @@ async function startReply(button) {
       button.setAttribute("aria-pressed", editor.hasFormat(tag));
     }
   });
-  editor.focus();
+  composer.elements.to.value ? editor.focus() : composer.elements.to.focus();
 }
 
 // false if the user wants to keep writing, or if it's being sent
@@ -58,12 +65,13 @@ function closeComposer() {
   editor?.destroy();
   editor = null;
   document.querySelector("#reader .composer")?.remove();
+  if (!document.querySelector("#reader").children.length) closeMessage();
   return true;
 }
 
 document.addEventListener("click", (e) => {
-  const reply = e.target.closest(".reply-button");
-  if (reply && closeComposer()) startReply(reply);
+  const start = e.target.closest(".reply-button, .new-email");
+  if (start && closeComposer()) startComposer(start);
   if (e.target.closest(".composer-discard")) closeComposer();
 
   const button = e.target.closest("[data-format]");
@@ -109,6 +117,9 @@ addEventListener("beforeunload", (e) => {
 function closeMessage() {
   document.querySelector("#reader").innerHTML =
     '<p class="mail-reader-empty">Select a message to read</p>';
+  document
+    .querySelector(".message-row[aria-current]")
+    ?.removeAttribute("aria-current");
 }
 
 document.addEventListener("htmx:beforeRequest", (e) => {
@@ -133,6 +144,12 @@ document.addEventListener("htmx:beforeSwap", (e) => {
     e.detail.shouldSwap = true;
     e.detail.selectOverride = "unset"; // errors don't have what hx-select looks for
   }
+  // an email that was still loading when the user started writing
+  if (
+    e.detail.target.id === "reader" &&
+    document.querySelector("#reader .composer")
+  )
+    e.detail.shouldSwap = false;
 });
 
 // mobile back button
@@ -141,9 +158,6 @@ document.addEventListener("click", (e) => {
   if (!closeComposer()) return;
 
   closeMessage();
-  document
-    .querySelector(".message-row[aria-current]")
-    ?.removeAttribute("aria-current");
 });
 
 // make the email's iframe as tall as its content, also when a quote is opened or an image loads
