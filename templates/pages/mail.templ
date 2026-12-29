@@ -11,6 +11,7 @@ templ Mail(folder string) {
 			<section class="mail-folders">
 				<div id="folders" hx-get={ "/mail/folders?folder=" + url.QueryEscape(folder) } hx-trigger="load"></div>
 				<form method="POST" action="/logout">
+					<button type="button" class="settings-button" aria-label="Settings">@icons.Icon("settings")</button>
 					<button type="submit" aria-label="Log out">@icons.Icon("log-out")</button>
 				</form>
 			</section>
@@ -35,9 +36,16 @@ templ Mail(folder string) {
 				<p class="mail-reader-empty">Select a message to read</p>
 			</section>
 		</div>
+		<dialog id="settings" aria-labelledby="settings-title">
+			<form method="dialog" class="settings-header">
+				<h2 id="settings-title">Settings</h2>
+				<button type="submit" aria-label="Close">@icons.Icon("x")</button>
+			</form>
+		</dialog>
 		<template id="composer">
 			@components.Composer()
 		</template>
 		<script src="/static/js/mail.js" defer></script>
+		<script src="/static/js/settings.js" defer></script>
 	}
 }

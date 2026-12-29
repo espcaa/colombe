@@ -30,6 +30,9 @@
     }
 
     .mail-folders form {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
         flex-shrink: 0;
     }
 
@@ -52,13 +55,26 @@
         min-height: 0;
     }
 
-    .mail-list-header {
+    .mail-list-header,
+    .settings-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
         gap: 1rem;
         padding: 0.75rem 1rem;
         border-bottom: 2px solid var(--color-border);
+    }
+
+    #settings {
+        width: min(30rem, 100% - 2rem);
+        margin: auto;
+        border: 1px solid var(--color-border);
+        border-radius: 0.5rem;
+        background: var(--color-surface);
+        color: var(--color-ink);
+    }
+    #settings::backdrop {
+        background: rgb(0 0 0 / 50%);
     }
 
     .mail-loading {
@@ -92,6 +108,7 @@
             border-bottom: 2px solid var(--color-border);
         }
         .mail-folders form {
+            flex-direction: row-reverse;
             order: -1; /* logout & settings at the start */
         }
         #folders {
