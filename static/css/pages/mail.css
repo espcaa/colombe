@@ -29,6 +29,10 @@
         background: var(--color-surface);
     }
 
+    .mail-folders form {
+        flex-shrink: 0;
+    }
+
     #folders {
         display: flex;
         gap: 0.5rem;
@@ -83,9 +87,15 @@
         }
         .mail-folders {
             flex-direction: row;
+            justify-content: start;
+            overflow-x: auto;
             border-bottom: 2px solid var(--color-border);
         }
+        .mail-folders form {
+            order: -1; /* logout & settings at the start */
+        }
         #folders {
+            flex-shrink: 0; /* whole strip scrolls on mobile because we have limited horizontal space */
             writing-mode: horizontal-tb;
         }
         .folder {
@@ -95,7 +105,8 @@
             display: none;
         }
 
-        .mail-layout:has(#reader > :is(article, .composer)) :is(.mail-folders, .mail-list) {
+        .mail-layout:has(#reader > :is(article, .composer))
+            :is(.mail-folders, .mail-list) {
             display: none;
         }
         .mail-layout:has(#reader > :is(article, .composer)) .mail-reader {
