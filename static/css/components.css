@@ -242,6 +242,26 @@
         line-height: 1;
     }
 
+    /* choices things */
+    .choices {
+        display: flex;
+        gap: 0.5rem;
+    }
+    .choice {
+        position: relative;
+        flex: 1;
+    }
+    .choice input {
+        position: absolute;
+        opacity: 0;
+    }
+    .choice:has(:checked) {
+        background: var(--color-surface-selected);
+    }
+    .choice:has(:focus-visible) {
+        outline: 2px solid var(--color-accent);
+    }
+
     .composer-field {
         display: flex;
         align-items: center;

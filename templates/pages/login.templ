@@ -6,7 +6,7 @@ import (
 )
 
 templ Login(errorMessage, email string) {
-	@layouts.Base("Log in", []string{"/static/css/pages/login.css"}) {
+	@layouts.Base("Log in", []string{"/static/css/pages/login.css"}, nil) {
 		<div class="login">
 			@LoginForm(errorMessage, email)
 		</div>

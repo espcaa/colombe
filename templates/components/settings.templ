@@ -1,0 +1,42 @@
+package components
+
+import (
+	"fmt"
+	"github.com/duvlsag-mail/webmail/db/sqlc"
+	"github.com/duvlsag-mail/webmail/internal/icons"
+)
+
+templ Settings(s sqlc.GetSettingsRow) {
+	<dialog id="settings" aria-labelledby="settings-title">
+		<form method="dialog" class="settings-header">
+			<h2 id="settings-title">Settings</h2>
+			<button type="submit" aria-label="Close">@icons.Icon("x")</button>
+		</form>
+		<form method="dialog" class="settings-fields" hx-post="/settings" hx-trigger="change" hx-target="find .settings-error">
+			<h3 id="settings-name">Your name</h3>
+			<input name="name" value={ s.DisplayName } autocomplete="name" aria-labelledby="settings-name"/>
+			<h3 id="settings-theme">Theme</h3>
+			<div class="choices" role="radiogroup" aria-labelledby="settings-theme">
+				@choice("theme", "system", s.Theme == "system") {
+					@icons.Icon("monitor") System
+				}
+				@choice("theme", "light", s.Theme == "light") {
+					@icons.Icon("sun") Light
+				}
+				@choice("theme", "dark", s.Theme == "dark") {
+					@icons.Icon("moon") Dark
+				}
+			</div>
+			<h3 id="settings-color">Color</h3>
+			<input type="range" name="hue" min="0" max="360" step="5" value={ fmt.Sprint(s.AccentHue) } aria-labelledby="settings-color"/>
+			<div class="settings-error" role="alert"></div>
+		</form>
+	</dialog>
+}
+
+templ choice(name, value string, checked bool) {
+	<label class="choice">
+		<input type="radio" name={ name } value={ value } checked?={ checked }/>
+		{ children... }
+	</label>
+}

@@ -11,8 +11,27 @@ import (
 	"github.com/google/uuid"
 )
 
+const getSettings = `-- name: GetSettings :one
+SELECT display_name, accent_hue, theme
+FROM users
+WHERE id = ?
+`
+
+type GetSettingsRow struct {
+	DisplayName string
+	AccentHue   int64
+	Theme       string
+}
+
+func (q *Queries) GetSettings(ctx context.Context, id uuid.UUID) (GetSettingsRow, error) {
+	row := q.db.QueryRowContext(ctx, getSettings, id)
+	var i GetSettingsRow
+	err := row.Scan(&i.DisplayName, &i.AccentHue, &i.Theme)
+	return i, err
+}
+
 const getUserWithDomain = `-- name: GetUserWithDomain :one
-SELECT u.email, u.encrypted_imap_password, d.imap_host, d.imap_port, d.imap_encryption, d.smtp_host, d.smtp_port, d.smtp_encryption, d.allow_insecure_tls
+SELECT u.email, u.display_name, u.encrypted_imap_password, d.imap_host, d.imap_port, d.imap_encryption, d.smtp_host, d.smtp_port, d.smtp_encryption, d.allow_insecure_tls
 FROM users u
 JOIN domains d ON u.domain_id = d.id
 WHERE u.id = ?
@@ -20,6 +39,7 @@ WHERE u.id = ?
 
 type GetUserWithDomainRow struct {
 	Email                 string
+	DisplayName           string
 	EncryptedImapPassword []byte
 	ImapHost              string
 	ImapPort              int64
@@ -35,6 +55,7 @@ func (q *Queries) GetUserWithDomain(ctx context.Context, id uuid.UUID) (GetUserW
 	var i GetUserWithDomainRow
 	err := row.Scan(
 		&i.Email,
+		&i.DisplayName,
 		&i.EncryptedImapPassword,
 		&i.ImapHost,
 		&i.ImapPort,
@@ -45,6 +66,29 @@ func (q *Queries) GetUserWithDomain(ctx context.Context, id uuid.UUID) (GetUserW
 		&i.AllowInsecureTls,
 	)
 	return i, err
+}
+
+const updateSettings = `-- name: UpdateSettings :exec
+UPDATE users
+SET display_name = ?, accent_hue = ?, theme = ?
+WHERE id = ?
+`
+
+type UpdateSettingsParams struct {
+	DisplayName string
+	AccentHue   int64
+	Theme       string
+	ID          uuid.UUID
+}
+
+func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) error {
+	_, err := q.db.ExecContext(ctx, updateSettings,
+		arg.DisplayName,
+		arg.AccentHue,
+		arg.Theme,
+		arg.ID,
+	)
+	return err
 }
 
 const upsertUser = `-- name: UpsertUser :one

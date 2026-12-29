@@ -33,7 +33,7 @@ func (p *Pool) Send(ctx context.Context, userID uuid.UUID, original Message, to 
 		return MessageSummary{}, err
 	}
 
-	sent := MessageSummary{From: []Address{{Email: creds.Username}}, To: to, Subject: subject, Date: time.Now()}
+	sent := MessageSummary{From: []Address{{Name: creds.Name, Email: creds.Username}}, To: to, Subject: subject, Date: time.Now()}
 	raw, err := buildEmail(original, sent, text, htmlBody)
 	if err != nil {
 		return MessageSummary{}, err
@@ -59,11 +59,11 @@ func (p *Pool) Send(ctx context.Context, userID uuid.UUID, original Message, to 
 }
 
 func buildEmail(original Message, email MessageSummary, text, htmlBody string) ([]byte, error) {
-	from := email.From[0].Email
+	from := email.From[0]
 
 	var h gomail.Header
 	h.SetDate(email.Date)
-	h.SetAddressList("From", []*gomail.Address{{Address: from}})
+	h.SetAddressList("From", []*gomail.Address{{Name: from.Name, Address: from.Email}})
 	h.SetSubject(email.Subject)
 
 	to := make([]*gomail.Address, len(email.To))
@@ -78,7 +78,7 @@ func buildEmail(original Message, email MessageSummary, text, htmlBody string) (
 		h.SetMsgIDList("References", slices.Compact([]string{original.Thread, original.MessageID}))
 	}
 
-	_, domain, _ := strings.Cut(from, "@")
+	_, domain, _ := strings.Cut(from.Email, "@")
 	if err := h.GenerateMessageIDWithHostname(domain); err != nil {
 		return nil, err
 	}
