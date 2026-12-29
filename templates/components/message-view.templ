@@ -32,7 +32,7 @@ templ addressLine(label string, addrs []mail.Address) {
 	}
 }
 
-templ MessageView(message mail.Message, folder string, allowImages bool, host string) {
+templ MessageView(message mail.Message, folder string, allowImages bool, host string, me string) {
 	<div class="message-view-mobile-actions">
 		<button type="button" class="message-view-mobile-back">
 			@icons.Icon("chevron-left")
@@ -51,6 +51,7 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 				<time datetime={ message.Date.Format(time.RFC3339) }>{ message.Date.Local().Format("Jan 2, 2006 15:04") }</time>
 			</div>
 			<div class="message-view-buttons" id={ "buttons-" + id }>
+				@replyButton(message.MessageSummary, me)
 				if message.HTMLBody != "" && message.TextBody != "" {
 					<label class="message-body-toggle">
 						<input type="checkbox" class="visually-hidden"/>
@@ -72,25 +73,30 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 				}
 			</div>
 		</div>
-		<div class="message-view-body" id={ id }>
-			if message.TextBody != "" {
-				{{ text, quote := mail.SplitQuote(message.TextBody) }}
-				<div class="message-view-body-text">
-					{ text }
-					if quote != "" {
-						<details>
-							<summary>Quoted text</summary>
-							@quotedText(quote, 0)
-						</details>
-					}
-				</div>
-			}
-			if message.HTMLBody != "" {
-				<div class="message-view-body-html">
-					// allow same origin requests to the attachment api, and links to open in a normal new tab
-					<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcdoc={ templ.Raw(mail.SanitizeHTML(message.HTMLBody, allowImages, host, inlineImages(message, folder))) }></iframe>
-				</div>
-			}
+		<div class="thread-card opened" id={ "card-" + id }>
+			<div class="message-row-item-header">
+				@threadSummary(message.MessageSummary, me)
+			</div>
+			<div class="message-view-body" id={ id }>
+				if message.TextBody != "" {
+					{{ text, quote := mail.SplitQuote(message.TextBody) }}
+					<div class="message-view-body-text">
+						{ text }
+						if quote != "" {
+							<details>
+								<summary>Quoted text</summary>
+								@quotedText(quote, 0)
+							</details>
+						}
+					</div>
+				}
+				if message.HTMLBody != "" {
+					<div class="message-view-body-html">
+						// allow same origin requests to the attachment api, and links to open in a normal new tab
+						<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcdoc={ templ.Raw(mail.SanitizeHTML(message.HTMLBody, allowImages, host, inlineImages(message, folder))) }></iframe>
+					</div>
+				}
+			</div>
 		</div>
 		@AttachmentsView(message.Attachments, folder, fmt.Sprint(message.UID))
 	</article>
@@ -102,38 +108,68 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 	></div>
 }
 
-// newer messages go between the header and the body of the opened one
-templ Thread(msgs []mail.MessageSummary, opened int) {
+// newer messages go between the header and the opened one
+templ Thread(msgs []mail.MessageSummary, opened int, me string) {
 	if opened > 0 {
-		<div hx-swap-oob={ "beforebegin:#" + messageID(msgs[opened].Folder, msgs[opened].UID) }>
-			@threadCards(msgs[:opened])
-			<div class="thread-card">
-				<div class="message-row-item-header">
-					@threadSummary(msgs[opened])
-				</div>
-			</div>
+		<div hx-swap-oob={ "beforebegin:#card-" + messageID(msgs[opened].Folder, msgs[opened].UID) }>
+			@threadCards(msgs[:opened], me)
 		</div>
 	}
-	@threadCards(msgs[opened+1:])
+	@threadCards(msgs[opened+1:], me)
 }
 
-templ threadCards(msgs []mail.MessageSummary) {
+// the reply that was just sent goes on top
+templ Sent(m mail.MessageSummary) {
+	if m.UID != 0 {
+		<div hx-swap-oob="afterend:#reader > .message-view > .message-view-header">
+			@threadCards([]mail.MessageSummary{m}, m.From[0].Email)
+		</div>
+	}
+}
+
+templ threadCards(msgs []mail.MessageSummary, me string) {
 	for _, m := range msgs {
 		<details class="thread-card">
 			<summary class="message-row-item-header" hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d", url.QueryEscape(m.Folder), m.UID) } hx-trigger="click once" hx-select=".message-view" hx-swap="afterend">
-				@threadSummary(m)
+				@threadSummary(m, me)
 			</summary>
 		</details>
 	}
 }
 
-templ threadSummary(m mail.MessageSummary) {
+templ threadSummary(m mail.MessageSummary, me string) {
 	<span class="message-row-item-author">
 		if len(m.From) > 0 {
 			{ formatAddress(m.From[0]) }
 		}
 	</span>
+	if len(m.From) > 0 && strings.EqualFold(m.From[0].Email, me) {
+		<span class="chip">You</span>
+	}
 	<time datetime={ m.Date.Format(time.RFC3339) }>{ formatDate(m.Date, time.Now()) }</time>
+	@replyButton(m, me)
+}
+
+// the sender, or the people you wrote to if it's your own email
+func replyTo(m mail.MessageSummary, me string) string {
+	to := m.From
+	if len(m.ReplyTo) > 0 {
+		to = m.ReplyTo
+	}
+	if len(m.From) > 0 && strings.EqualFold(m.From[0].Email, me) {
+		to = m.To
+	}
+	emails := make([]string, len(to))
+	for i, a := range to {
+		emails[i] = a.Email
+	}
+	return strings.Join(emails, ", ")
+}
+
+templ replyButton(m mail.MessageSummary, me string) {
+	<button type="button" class="reply-button" data-folder={ m.Folder } data-uid={ fmt.Sprint(m.UID) } data-to={ replyTo(m, me) } data-subject={ "Re: " + strings.TrimPrefix(m.Subject, "Re: ") }>
+		@icons.Icon("reply") Reply
+	</button>
 }
 
 templ quotedText(text string, depth int) {

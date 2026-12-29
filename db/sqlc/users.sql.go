@@ -87,7 +87,7 @@ func (q *Queries) GetUserById(ctx context.Context, id pgtype.UUID) (User, error)
 }
 
 const getUserWithDomain = `-- name: GetUserWithDomain :one
-SELECT u.email, u.encrypted_imap_password, d.imap_host, d.imap_port, d.imap_encryption, d.allow_insecure_tls
+SELECT u.email, u.encrypted_imap_password, d.imap_host, d.imap_port, d.imap_encryption, d.smtp_host, d.smtp_port, d.smtp_encryption, d.allow_insecure_tls
 FROM users u
 JOIN domains d ON u.domain_id = d.id
 WHERE u.id = $1
@@ -99,6 +99,9 @@ type GetUserWithDomainRow struct {
 	ImapHost              string `json:"imap_host"`
 	ImapPort              int32  `json:"imap_port"`
 	ImapEncryption        string `json:"imap_encryption"`
+	SmtpHost              string `json:"smtp_host"`
+	SmtpPort              int32  `json:"smtp_port"`
+	SmtpEncryption        string `json:"smtp_encryption"`
 	AllowInsecureTls      bool   `json:"allow_insecure_tls"`
 }
 
@@ -111,6 +114,9 @@ func (q *Queries) GetUserWithDomain(ctx context.Context, id pgtype.UUID) (GetUse
 		&i.ImapHost,
 		&i.ImapPort,
 		&i.ImapEncryption,
+		&i.SmtpHost,
+		&i.SmtpPort,
+		&i.SmtpEncryption,
 		&i.AllowInsecureTls,
 	)
 	return i, err

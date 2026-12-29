@@ -7,6 +7,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	netmail "net/mail"
 	"slices"
 	"strconv"
 	"strings"
@@ -96,7 +97,11 @@ func (h *MailHandler) HandleMessageView(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	templ.Handler(components.MessageView(msg, folder, allowImages, r.Host)).ServeHTTP(w, r)
+	me, err := h.pool.Email(r.Context(), userID)
+	if err != nil {
+		log.Printf("failed to get the user's email: %v", err)
+	}
+	templ.Handler(components.MessageView(msg, folder, allowImages, r.Host, me)).ServeHTTP(w, r)
 }
 
 // the other messages of the conversation, loaded after the message
@@ -128,7 +133,63 @@ func (h *MailHandler) HandleThread(w http.ResponseWriter, r *http.Request) {
 	opened := slices.IndexFunc(msgs, func(m mail.MessageSummary) bool {
 		return m.Folder == folder && m.UID == uint32(uid)
 	})
-	templ.Handler(components.Thread(msgs, opened)).ServeHTTP(w, r)
+
+	me, err := h.pool.Email(r.Context(), userID)
+	if err != nil {
+		log.Printf("failed to get the user's email: %v", err)
+	}
+	templ.Handler(components.Thread(msgs, opened, me)).ServeHTTP(w, r)
+}
+
+func (h *MailHandler) HandleSend(w http.ResponseWriter, r *http.Request) {
+	userID := r.Context().Value(userIDKey).(uuid.UUID)
+
+	fail := func(message string, status int) {
+		templ.Handler(components.Alert(message, components.AlertError), templ.WithStatus(status)).ServeHTTP(w, r)
+	}
+
+	// get the form values
+	addrs, err := netmail.ParseAddressList(r.FormValue("to"))
+	if err != nil {
+		fail("Not sent: check the addresses in To", http.StatusBadRequest)
+		return
+	}
+	to := make([]mail.Address, len(addrs))
+	for i, a := range addrs {
+		to[i] = mail.Address{Name: a.Name, Email: a.Address}
+	}
+
+	uid, err := strconv.ParseUint(r.FormValue("uid"), 10, 32)
+	if err != nil {
+		fail("Not sent: invalid message", http.StatusBadRequest)
+		return
+	}
+
+	var original mail.Message
+	err = h.pool.With(r.Context(), userID, func(c *imapclient.Client) error {
+		var err error
+		original, err = mail.FetchMessage(c, r.FormValue("folder"), uint32(uid))
+		return err
+	}, true)
+	if err != nil {
+		log.Printf("failed to fetch the message to reply to: %v", err)
+		fail("Not sent: couldn't load the email you're replying to", http.StatusInternalServerError)
+		return
+	}
+
+	sent, err := h.pool.Reply(r.Context(), userID, original, to, r.FormValue("subject"), r.FormValue("text"), r.FormValue("html"))
+	if errors.Is(err, mail.ErrMaybeSent) {
+		log.Printf("reply maybe sent: %v", err)
+		fail("This might have been sent, check with them before trying again", http.StatusInternalServerError)
+		return
+	}
+	if err != nil {
+		log.Printf("failed to send reply: %v", err)
+		fail("Not sent: your mail server didn't accept it", http.StatusInternalServerError)
+		return
+	}
+
+	templ.Handler(components.Sent(sent)).ServeHTTP(w, r)
 }
 
 func (h *MailHandler) HandleHome(w http.ResponseWriter, r *http.Request) {

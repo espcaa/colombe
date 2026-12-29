@@ -75,6 +75,7 @@ func main() {
 
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
+	r.Use(http.NewCrossOriginProtection().Handler) // other websites can't submit forms and do things like send emails as the user
 
 	// static files
 	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.Dir("./static"))))

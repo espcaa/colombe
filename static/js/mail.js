@@ -1,3 +1,111 @@
+let editor;
+
+// tag it makes, how to add it, how to remove it
+const formats = {
+  bold: ["B", () => editor.bold(), () => editor.removeBold()],
+  italic: ["I", () => editor.italic(), () => editor.removeItalic()],
+  link: ["A", addLink, () => editor.removeLink()],
+  list: ["UL", () => editor.makeUnorderedList(), () => editor.removeList()],
+  quote: [
+    "BLOCKQUOTE",
+    () => editor.increaseQuoteLevel(),
+    () => editor.decreaseQuoteLevel(),
+  ],
+};
+
+function addLink() {
+  const url = prompt("Link to", "https://");
+  if (url) editor.makeLink(url);
+}
+
+function composerText() {
+  return document.querySelector("#reader .composer-body")?.textContent.trim();
+}
+
+async function startReply(button) {
+  const composer = document
+    .querySelector("#composer")
+    .content.firstElementChild.cloneNode(true);
+  for (const name in button.dataset)
+    composer.elements[name].value = button.dataset[name];
+
+  // on top of the email it replies to
+  const card =
+    button.closest(".thread-card") ?? document.querySelector("#reader .opened");
+  card.before(composer);
+  htmx.process(composer);
+  composer.scrollIntoView({ block: "nearest" });
+  await Promise.all([
+    import("/static/js/vendor/purify.min.js"),
+    import("/static/js/vendor/squire.js"),
+  ]);
+
+  editor = new Squire(composer.querySelector(".composer-body"));
+  editor.addEventListener("pathChange", () => {
+    for (const button of composer.querySelectorAll("[data-format]")) {
+      const [tag] = formats[button.dataset.format];
+      button.setAttribute("aria-pressed", editor.hasFormat(tag));
+    }
+  });
+  editor.focus();
+}
+
+// false if the user wants to keep writing, or if it's being sent
+function closeComposer() {
+  if (document.querySelector(".composer-send.htmx-request")) return false;
+  if (composerText() && !confirm("Discard this email?")) return false;
+
+  editor?.destroy();
+  editor = null;
+  document.querySelector("#reader .composer")?.remove();
+  return true;
+}
+
+document.addEventListener("click", (e) => {
+  const reply = e.target.closest(".reply-button");
+  if (reply && closeComposer()) startReply(reply);
+  if (e.target.closest(".composer-discard")) closeComposer();
+
+  const button = e.target.closest("[data-format]");
+  if (button) {
+    const [tag, add, remove] = formats[button.dataset.format];
+    editor.hasFormat(tag) ? remove() : add();
+  }
+});
+
+document.addEventListener("htmx:configRequest", (e) => {
+  if (!e.detail.elt.matches(".composer-send")) return;
+
+  e.detail.parameters.html = editor.getHTML();
+  e.detail.parameters.text = document.querySelector(
+    "#reader .composer-body",
+  ).innerText;
+});
+
+document.addEventListener("htmx:afterRequest", (e) => {
+  if (!e.detail.elt.matches(".composer-send") || !e.detail.successful) return;
+
+  editor.setHTML("");
+  closeComposer();
+  document.querySelector("#reader").scrollTop = 0; // show the new card
+});
+
+document.addEventListener("htmx:sendError", (e) => {
+  if (!e.detail.elt.matches(".composer-send")) return;
+
+  document.querySelector("#reader .composer-error").innerHTML =
+    '<div class="alert alert--danger">Connection lost, check your Sent folder before trying again</div>';
+});
+
+// keep the text selected when clicking on a format button
+document.addEventListener("mousedown", (e) => {
+  if (e.target.closest("[data-format]")) e.preventDefault();
+});
+
+addEventListener("beforeunload", (e) => {
+  if (composerText()) e.preventDefault();
+});
+
 function closeMessage() {
   document.querySelector("#reader").innerHTML =
     '<p class="mail-reader-empty">Select a message to read</p>';
@@ -6,6 +114,7 @@ function closeMessage() {
 document.addEventListener("htmx:beforeRequest", (e) => {
   const row = e.detail.elt.closest(".message-row, .folder");
   if (!row) return; // not a message or folder select thing
+  if (!closeComposer()) return e.preventDefault();
 
   row.parentElement
     .querySelector("[aria-current]")
@@ -20,7 +129,7 @@ document.addEventListener("htmx:beforeRequest", (e) => {
 });
 
 document.addEventListener("htmx:beforeSwap", (e) => {
-  if (e.detail.xhr.status === 500) {
+  if (e.detail.xhr.status >= 400) {
     e.detail.shouldSwap = true;
     e.detail.selectOverride = "unset"; // errors don't have what hx-select looks for
   }
@@ -29,6 +138,7 @@ document.addEventListener("htmx:beforeSwap", (e) => {
 // mobile back button
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".message-view-mobile-back")) return;
+  if (!closeComposer()) return;
 
   closeMessage();
   document

@@ -1,0 +1,34 @@
+package components
+
+import "github.com/duvlsag-mail/webmail/internal/icons"
+
+// copied and filled in by mail.js
+templ Composer() {
+	<form class="composer">
+		<input type="hidden" name="folder"/>
+		<input type="hidden" name="uid"/>
+		<div class="composer-field">
+			<label for="composer-to">To</label>
+			<input id="composer-to" name="to"/>
+			<button type="button" class="composer-discard" aria-label="Discard">@icons.Icon("x")</button>
+		</div>
+		<div class="composer-field">
+			<label for="composer-subject">Subject</label>
+			<input id="composer-subject" name="subject"/>
+		</div>
+		<div class="composer-body" role="textbox" aria-multiline="true" aria-label="Message"></div>
+		<div class="composer-error" role="alert"></div>
+		<div class="composer-actions">
+			<button type="button" data-format="bold" aria-label="Bold">@icons.Icon("bold")</button>
+			<button type="button" data-format="italic" aria-label="Italic">@icons.Icon("italic")</button>
+			<button type="button" data-format="link" aria-label="Link">@icons.Icon("link")</button>
+			<button type="button" data-format="list" aria-label="List">@icons.Icon("list")</button>
+			<button type="button" data-format="quote" aria-label="Quote">@icons.Icon("text-quote")</button>
+			// not a submit button, or pressing enter in the subject would send it
+			<button type="button" class="composer-send" hx-post="/mail/send" hx-target="previous .composer-error" hx-disabled-elt="this">
+				<span class="when-idle">Send</span>
+				<span class="when-sending">Sending…</span>
+			</button>
+		</div>
+	</form>
+}

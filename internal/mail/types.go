@@ -13,6 +13,7 @@ type MessageSummary struct {
 	Thread  string // id of the first message
 	From    []Address
 	To      []Address
+	ReplyTo []Address
 	Subject string
 	Date    time.Time
 }
@@ -20,6 +21,7 @@ type MessageSummary struct {
 type Message struct {
 	Truncated bool
 	MessageSummary
+	MessageID   string
 	Cc          []Address
 	TextBody    string
 	HTMLBody    string

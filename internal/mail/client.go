@@ -23,7 +23,7 @@ const maxBodySize = 2 << 20
 
 // some servers return nothing if we only ask for References
 var headerSection = &imap.FetchItemBodySection{Specifier: imap.PartSpecifierHeader, Peek: true}
-var firstReference = regexp.MustCompile(`(?im)^References:\s*<([^>]+)>`)
+var firstReference = regexp.MustCompile(`(?im)^References:\s*<([^>\s]+)>`)
 
 var ErrMessageNotFound = errors.New("message not found")
 
@@ -39,7 +39,7 @@ type Config struct {
 	AllowInsecureTLS bool
 }
 
-func dial(ctx context.Context, cfg Config) (*imapclient.Client, net.Conn, error) {
+func connect(ctx context.Context, cfg Config) (net.Conn, *tls.Config, error) {
 	addr := net.JoinHostPort(cfg.Host, cfg.Port)
 	tlsConfig := &tls.Config{
 		InsecureSkipVerify: cfg.AllowInsecureTLS,
@@ -65,6 +65,14 @@ func dial(ctx context.Context, cfg Config) (*imapclient.Client, net.Conn, error)
 	// set a deadline for everything
 	if deadline, ok := ctx.Deadline(); ok {
 		conn.SetDeadline(deadline)
+	}
+	return conn, tlsConfig, nil
+}
+
+func dial(ctx context.Context, cfg Config) (*imapclient.Client, net.Conn, error) {
+	conn, tlsConfig, err := connect(ctx, cfg)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	options := &imapclient.Options{TLSConfig: tlsConfig}
@@ -215,6 +223,7 @@ func toSummary(m *imapclient.FetchMessageBuffer) MessageSummary {
 		s.Subject = m.Envelope.Subject
 		s.From = toAddresses(m.Envelope.From)
 		s.To = toAddresses(m.Envelope.To)
+		s.ReplyTo = toAddresses(m.Envelope.ReplyTo)
 
 		s.Thread = m.Envelope.MessageID
 		if len(m.Envelope.InReplyTo) > 0 {
@@ -271,7 +280,9 @@ func FetchMessage(c *imapclient.Client, folder string, uid uint32) (Message, err
 	buf := msgs[0]
 	message.MessageSummary = toSummary(buf)
 
+	message.Folder = folder
 	if buf.Envelope != nil {
+		message.MessageID = buf.Envelope.MessageID
 		message.Cc = toAddresses(buf.Envelope.Cc)
 	}
 

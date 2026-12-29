@@ -86,6 +86,7 @@ type entry struct {
 
 type Creds struct {
 	Config   Config
+	SMTP     Config
 	Username string
 	Password string
 }
