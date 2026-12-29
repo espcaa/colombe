@@ -86,7 +86,7 @@ func buildEmail(original Message, email MessageSummary, text, htmlBody string) (
 	htmlBody = policy.Sanitize(htmlBody)
 	if len(original.From) > 0 {
 		wrote := fmt.Sprintf("On %s, %s wrote:",
-			original.Date.Local().Format("2 Jan 2006, at 15:04"),
+			original.Date.Format("2 Jan 2006, at 15:04"),
 			strings.TrimSpace(original.From[0].Name+" <"+original.From[0].Email+">"))
 
 		if original.TextBody != "" {

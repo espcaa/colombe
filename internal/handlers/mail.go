@@ -65,6 +65,7 @@ func (h *MailHandler) HandleMessageList(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		log.Printf("failed to get the user's email: %v", err)
 	}
+	useTimezone(r, msgs)
 	templ.Handler(components.MessageRows(folder, msgs, next, me)).ServeHTTP(w, r)
 }
 
@@ -104,6 +105,7 @@ func (h *MailHandler) HandleMessageView(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		log.Printf("failed to get the user's email: %v", err)
 	}
+	msg.Date = msg.Date.In(timezone(r))
 	templ.Handler(components.MessageView(msg, folder, allowImages, r.Host, me)).ServeHTTP(w, r)
 }
 
@@ -141,6 +143,7 @@ func (h *MailHandler) HandleThread(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("failed to get the user's email: %v", err)
 	}
+	useTimezone(r, msgs)
 	templ.Handler(components.Thread(msgs, opened, me)).ServeHTTP(w, r)
 }
 
@@ -182,6 +185,7 @@ func (h *MailHandler) HandleSend(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	original.Date = original.Date.In(timezone(r)) // shown above the quote
 	sent, err := h.pool.Send(r.Context(), userID, original, to, r.FormValue("subject"), r.FormValue("text"), r.FormValue("html"))
 	if errors.Is(err, mail.ErrMaybeSent) {
 		log.Printf("email maybe sent: %v", err)
@@ -194,6 +198,7 @@ func (h *MailHandler) HandleSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	sent.Date = sent.Date.In(timezone(r))
 	templ.Handler(components.Sent(sent, isReply)).ServeHTTP(w, r)
 }
 

@@ -82,6 +82,7 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("htmx:configRequest", (e) => {
+  e.detail.headers.Timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (!e.detail.elt.matches(".composer-send")) return;
 
   e.detail.parameters.html = editor.getHTML();
