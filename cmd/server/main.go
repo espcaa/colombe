@@ -13,6 +13,7 @@ import (
 	"github.com/duvlsag-mail/webmail/internal/auth"
 	"github.com/duvlsag-mail/webmail/internal/handlers"
 	"github.com/duvlsag-mail/webmail/internal/mail"
+	"github.com/duvlsag-mail/webmail/static"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/joho/godotenv"
@@ -48,7 +49,8 @@ func main() {
 	r.Use(http.NewCrossOriginProtection().Handler) // other websites can't submit forms and do things like send emails as the user
 
 	// static files
-	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.Dir("./static"))))
+	files := http.StripPrefix(static.Path(""), http.FileServerFS(static.Files))
+	r.Handle(static.Path("*"), middleware.SetHeader("Cache-Control", "public, max-age=31536000, immutable")(files))
 
 	// create the pool
 	imapPool := mail.NewPool(auth.NewIMAPCredsLoader(queries, imapEncryptionKey), 5*time.Minute)

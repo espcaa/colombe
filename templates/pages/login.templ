@@ -1,12 +1,13 @@
 package pages
 
 import (
+	"github.com/duvlsag-mail/webmail/static"
 	"github.com/duvlsag-mail/webmail/templates/components"
 	"github.com/duvlsag-mail/webmail/templates/layouts"
 )
 
 templ Login(errorMessage, email string) {
-	@layouts.Base("Log in", []string{"/static/css/pages/login.css"}, nil) {
+	@layouts.Base("Log in", []string{static.Path("css/pages/login.css")}, nil) {
 		<div class="login">
 			@LoginForm(errorMessage, email)
 		</div>

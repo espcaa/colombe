@@ -1,5 +1,7 @@
 package layouts
 
+import "github.com/duvlsag-mail/webmail/static"
+
 templ Base(title string, pageCSS []string, attrs templ.Attributes) {
 	<!DOCTYPE html>
 	<html lang="en" { attrs... }>
@@ -11,16 +13,16 @@ templ Base(title string, pageCSS []string, attrs templ.Attributes) {
 			// don't keep copies of emails in the browser storage, reload when going back instead
 			<meta name="htmx-config" content='{"historyCacheSize":0,"refreshOnHistoryMiss":true}'/>
 			<script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js" integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg" crossorigin="anonymous"></script>
-			<link rel="stylesheet" href="/static/css/_reset.css"/>
-			<link rel="stylesheet" href="/static/css/layers.css"/>
-			<link rel="stylesheet" href="/static/css/colors.css"/>
-			<link rel="stylesheet" href="/static/css/fonts.css"/>
-			<link rel="stylesheet" href="/static/css/base.css"/>
-			<link rel="stylesheet" href="/static/css/components.css"/>
+			<link rel="stylesheet" href={ static.Path("css/_reset.css") }/>
+			<link rel="stylesheet" href={ static.Path("css/layers.css") }/>
+			<link rel="stylesheet" href={ static.Path("css/colors.css") }/>
+			<link rel="stylesheet" href={ static.Path("css/fonts.css") }/>
+			<link rel="stylesheet" href={ static.Path("css/base.css") }/>
+			<link rel="stylesheet" href={ static.Path("css/components.css") }/>
 			for _, file := range pageCSS {
 				<link rel="stylesheet" href={ file }/>
 			}
-			<link rel="stylesheet" href="/static/css/utilities.css"/>
+			<link rel="stylesheet" href={ static.Path("css/utilities.css") }/>
 		</head>
 		<body>
 			<main>

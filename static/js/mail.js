@@ -43,8 +43,8 @@ async function startComposer(button) {
   htmx.process(composer);
   composer.scrollIntoView({ block: "nearest" });
   await Promise.all([
-    import("/static/js/vendor/purify.min.js"),
-    import("/static/js/vendor/squire.js"),
+    import("./vendor/purify.min.js"),
+    import("./vendor/squire.js"),
   ]);
 
   editor = new Squire(composer.querySelector(".composer-body"));
