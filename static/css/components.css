@@ -48,6 +48,7 @@
         color: var(--color-accent);
         font-weight: 500;
     }
+    .mail-list-header h1,
     .message-row-item-author,
     .message-row-item-subject {
         overflow: hidden;
@@ -71,6 +72,9 @@
         padding: 0.75rem 1rem;
         border-top: 1px solid var(--color-border);
         overflow-wrap: anywhere;
+    }
+    .message-view-attachments button {
+        white-space: normal; /* file names can be long */
     }
     .message-view-mobile-actions {
         display: none; /* only shown on small screens, see mail.css */
@@ -110,6 +114,7 @@
     }
     .message-view-buttons {
         display: flex;
+        flex-wrap: wrap;
         gap: 0.5rem;
         margin-top: 0.5rem;
     }
