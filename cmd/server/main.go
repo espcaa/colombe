@@ -55,6 +55,8 @@ func main() {
 	go imapPool.Run(context.Background())
 
 	authService := auth.NewAuthService(queries, imapEncryptionKey, imapPool)
+	// delete expired sessions once a day
+	go authService.CleanSessions(context.Background())
 
 	authHandler := handlers.NewAuthHandler(authService, imapPool)
 	authHandler.RegisterRoutes(r) // public routes
