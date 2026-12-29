@@ -73,31 +73,30 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 				}
 			</div>
 		</div>
-		// only shown when there are newer messages above
 		<div class="thread-card opened" id={ "card-" + id }>
 			<div class="message-row-item-header">
 				@threadSummary(message.MessageSummary, me)
 			</div>
-		</div>
-		<div class="message-view-body" id={ id }>
-			if message.TextBody != "" {
-				{{ text, quote := mail.SplitQuote(message.TextBody) }}
-				<div class="message-view-body-text">
-					{ text }
-					if quote != "" {
-						<details>
-							<summary>Quoted text</summary>
-							@quotedText(quote, 0)
-						</details>
-					}
-				</div>
-			}
-			if message.HTMLBody != "" {
-				<div class="message-view-body-html">
-					// allow same origin requests to the attachment api, and links to open in a normal new tab
-					<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcdoc={ templ.Raw(mail.SanitizeHTML(message.HTMLBody, allowImages, host, inlineImages(message, folder))) }></iframe>
-				</div>
-			}
+			<div class="message-view-body" id={ id }>
+				if message.TextBody != "" {
+					{{ text, quote := mail.SplitQuote(message.TextBody) }}
+					<div class="message-view-body-text">
+						{ text }
+						if quote != "" {
+							<details>
+								<summary>Quoted text</summary>
+								@quotedText(quote, 0)
+							</details>
+						}
+					</div>
+				}
+				if message.HTMLBody != "" {
+					<div class="message-view-body-html">
+						// allow same origin requests to the attachment api, and links to open in a normal new tab
+						<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcdoc={ templ.Raw(mail.SanitizeHTML(message.HTMLBody, allowImages, host, inlineImages(message, folder))) }></iframe>
+					</div>
+				}
+			</div>
 		</div>
 		@AttachmentsView(message.Attachments, folder, fmt.Sprint(message.UID))
 	</article>

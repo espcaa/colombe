@@ -13,22 +13,12 @@
         border: 1px solid
             color-mix(in oklab, var(--intent) 35%, var(--color-surface));
 
-        padding: 0.25rem;
-        border-radius: 2px;
-        font-size: 1em;
+        padding: 0.5rem;
+        border-radius: 0.5rem;
     }
 
     .alert--danger {
         --intent: var(--color-danger);
-    }
-    .alert--success {
-        --intent: var(--color-success);
-    }
-    .alert--warning {
-        --intent: var(--color-warning);
-    }
-    .alert--info {
-        --intent: var(--color-info);
     }
 
     /* message row */
@@ -111,51 +101,25 @@
         color: var(--color-accent);
     }
 
-    .message-body-toggle {
-        cursor: pointer;
-        border: 1px solid var(--color-border);
-        border-radius: 0.5rem;
-        padding: 0.5rem;
-        background: var(--color-surface);
-    }
     .message-body-toggle > span {
         display: flex;
-        flex-direction: row;
-        align-items: center;
         gap: 0.5rem;
-    }
-    .message-body-toggle:hover {
-        background: var(--color-surface-hover);
-    }
-    .message-body-toggle:active {
-        background: var(--color-border);
     }
     .message-body-toggle:has(input:focus-visible) {
         outline: 2px solid var(--color-accent);
     }
     .message-view-buttons {
         display: flex;
-        flex-direction: row;
         gap: 0.5rem;
         margin-top: 0.5rem;
     }
-    .message-view-buttons:empty {
-        display: none;
-    }
 
-    .message-view-body-text,
     .message-view-body-html {
-        background-color: var(--color-surface);
-        border-radius: 0.5rem;
-        margin: 1rem;
-        border: 1px solid var(--color-border);
-    }
-    .message-view-body-html {
-        background-color: white;
-        overflow: hidden;
+        padding: 0 0.5rem;
+        background: white;
     }
     .message-view-body-text {
-        padding: 0.5rem;
+        padding: 0.75rem 1rem;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
     }
@@ -181,11 +145,11 @@
     }
 
     .message-view:has(> .message-view-header input:not(:checked))
-        > .message-view-body
-        > .message-view-body-text,
+        > .opened
+        .message-view-body-text,
     .message-view:has(> .message-view-header input:checked)
-        > .message-view-body
-        > .message-view-body-html {
+        > .opened
+        .message-view-body-html {
         display: none;
     }
 
@@ -194,7 +158,7 @@
         display: none;
     }
 
-    /* other messages of the conversation */
+    /* every message of the conversation is a card */
     .thread-card,
     .composer {
         margin: 1rem;
@@ -202,23 +166,43 @@
         border-radius: 0.5rem;
         background: var(--color-surface);
     }
+    .thread-card {
+        overflow: hidden;
+    }
     .thread-card > .message-row-item-header {
         align-items: center;
         gap: 0.75rem;
         padding: 0.75rem 1rem;
     }
     .thread-card > summary {
-        border-radius: 0.5rem;
         cursor: pointer;
-    }
-    .thread-card[open] > summary {
-        border-radius: 0.5rem 0.5rem 0 0;
+        outline-offset: -2px;
     }
     .thread-card > summary:hover {
         background: var(--color-surface-hover);
     }
-    .thread-card :is(h2, .message-view-meta) {
-        display: none; /* the summary already says who and when */
+    .thread-card time {
+        margin-left: auto;
+    }
+    .thread-card .reply-button {
+        margin: -0.25rem -0.5rem -0.25rem 0;
+    }
+
+    /* the message that was clicked, its name is only needed when there's a newer one above */
+    .opened > .message-row-item-header {
+        display: none;
+    }
+    .thread-card ~ .opened > .message-row-item-header {
+        display: flex;
+        border-bottom: 1px solid var(--color-border);
+        background: var(--color-surface-selected);
+    }
+
+    /* a message loaded inside a card */
+    .thread-card .thread-card {
+        margin: 0;
+        border-width: 1px 0 0;
+        border-radius: 0;
     }
     .thread-card .message-view-header {
         padding: 0 1rem;
@@ -227,10 +211,11 @@
     .thread-card .message-view-buttons {
         margin: 0 0 0.75rem;
     }
-
-    .thread-card .reply-button {
-        margin: -0.25rem -0.5rem -0.25rem 0;
+    .thread-card :is(h2, .message-view-meta) {
+        display: none; /* the summary already says who and when */
     }
+
+    /* the cards already have a reply button */
     .thread-card .message-view-header,
     .message-view:has(> .thread-card ~ .opened) > .message-view-header {
         .reply-button,
@@ -247,37 +232,6 @@
         font-size: 0.75rem;
         font-weight: 500;
         line-height: 1;
-    }
-    .thread-card time {
-        margin-left: auto;
-    }
-
-    .thread-card .message-view-body > * {
-        margin: 0;
-        border-width: 1px 0 0;
-        border-radius: 0 0 0.5rem 0.5rem;
-    }
-    .opened:not(.thread-card ~ .opened) {
-        display: none;
-    }
-    .thread-card.opened {
-        background: var(--color-surface-selected);
-        margin-bottom: 0;
-        border-bottom: none;
-        border-radius: 0.5rem 0.5rem 0 0;
-    }
-    .thread-card ~ .opened + .message-view-body > * {
-        margin-top: 0;
-        border-radius: 0 0 0.5rem 0.5rem;
-    }
-
-    .thread-card .message-view-body-text,
-    .thread-card ~ .opened + .message-view-body .message-view-body-text {
-        padding: 0.75rem 1rem;
-    }
-    .thread-card .message-view-body-html,
-    .thread-card ~ .opened + .message-view-body .message-view-body-html {
-        padding: 0 0.5rem;
     }
 
     .composer-field {
@@ -338,13 +292,11 @@
     }
     .composer-error > .alert {
         margin: 0.5rem;
-        padding: 0.5rem;
-        border-radius: 0.5rem;
     }
 
     /* small animations*/
     @media (prefers-reduced-motion: no-preference) {
-        .thread-card,
+        .thread-card:not(.opened),
         .thread-card .message-view,
         .composer {
             animation: appear 0.25s ease-out;
