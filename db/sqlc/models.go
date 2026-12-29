@@ -37,4 +37,7 @@ type User struct {
 	Email                 string
 	EncryptedImapPassword []byte
 	CreatedAt             time.Time
+	DisplayName           string
+	AccentHue             int64
+	Theme                 string
 }

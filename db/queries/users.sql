@@ -11,3 +11,13 @@ SELECT u.email, u.encrypted_imap_password, d.imap_host, d.imap_port, d.imap_encr
 FROM users u
 JOIN domains d ON u.domain_id = d.id
 WHERE u.id = ?;
+
+-- name: GetSettings :one
+SELECT display_name, accent_hue, theme
+FROM users
+WHERE id = ?;
+
+-- name: UpdateSettings :exec
+UPDATE users
+SET display_name = ?, accent_hue = ?, theme = ?
+WHERE id = ?;
