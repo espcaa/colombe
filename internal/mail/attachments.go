@@ -19,13 +19,7 @@ func FetchAttachment(
 	part []int,
 	fn func(Attachment, io.Reader) error,
 ) error {
-	// select the folder
-	_, err := c.Select(folder, &imap.SelectOptions{
-		ReadOnly: true,
-	}).Wait()
-	if err != nil {
-		return err
-	}
+	selected := c.Select(folder, &imap.SelectOptions{ReadOnly: true})
 
 	// get mime structure
 	msgs, err := c.Fetch(imap.UIDSetNum(imap.UID(uid)), &imap.FetchOptions{
@@ -34,6 +28,9 @@ func FetchAttachment(
 		},
 	}).Collect()
 
+	if _, selectErr := selected.Wait(); selectErr != nil {
+		return selectErr
+	}
 	if err != nil {
 		return err
 	}
