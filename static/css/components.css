@@ -248,10 +248,9 @@
     .composer-field input {
         flex: 1;
         min-width: 0;
+        padding: 0;
         border: none;
         outline: none;
-        background: none;
-        color: inherit;
     }
     .composer-body {
         min-height: 10rem;

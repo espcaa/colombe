@@ -1,14 +1,10 @@
-.auth-container {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100vh;
-}
-
-input {
-    min-width: 30ch;
-}
-
-.submit-button {
-    margin-top: 0.5rem;
+@layer pages {
+    .login {
+        display: grid;
+        place-content: center;
+        height: 100dvh;
+    }
+    .login input {
+        min-width: 30ch;
+    }
 }

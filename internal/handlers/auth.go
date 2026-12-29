@@ -43,7 +43,7 @@ func (h *AuthHandler) HandleAuthRouter(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AuthHandler) HandleLoginPage(w http.ResponseWriter, r *http.Request) {
-	handler := templ.Handler(pages.Login(""))
+	handler := templ.Handler(pages.Login("", ""))
 	handler.ServeHTTP(w, r)
 }
 
@@ -131,7 +131,7 @@ func (h *AuthHandler) HandleLoginRequest(w http.ResponseWriter, r *http.Request)
 func (h *AuthHandler) renderError(w http.ResponseWriter, r *http.Request, message string, status int) {
 
 	if isHTMX(r) {
-		handler := templ.Handler(pages.LoginForm(message))
+		handler := templ.Handler(pages.LoginForm(message, r.FormValue("email")))
 		// return 2xx for htmx
 		w.WriteHeader(http.StatusOK)
 		handler.ServeHTTP(w, r)
@@ -139,6 +139,6 @@ func (h *AuthHandler) renderError(w http.ResponseWriter, r *http.Request, messag
 	}
 
 	w.WriteHeader(status)
-	handler := templ.Handler(pages.Login(message))
+	handler := templ.Handler(pages.Login(message, r.FormValue("email")))
 	handler.ServeHTTP(w, r)
 }
