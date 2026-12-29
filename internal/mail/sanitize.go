@@ -15,7 +15,7 @@ const (
 	// for emails that don't choose a font
 	emailFont = `<style>@font-face{font-family:Rubik;src:url(/static/fonts/rubik-latin-wght-normal.woff2);font-weight:300 900}body{font-family:Rubik,sans-serif}</style>`
 
-	quoteStyle = `<style>summary{width:fit-content;margin:.5rem 0;color:#666;cursor:pointer}details blockquote{margin:0!important;padding-left:.75rem!important;border-left:2px solid #dcc8e0!important;color:#666}</style>`
+	quoteStyle = `<style>summary{width:fit-content;margin:.5rem 0;color:#666;cursor:pointer}details blockquote{margin:0!important;padding-left:.75rem!important;border-left:2px solid #ccc!important;color:#666}</style>`
 
 	// don't tell image hosts which page the request came from
 	noReferrer = `<meta name="referrer" content="no-referrer">`
