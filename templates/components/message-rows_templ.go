@@ -20,7 +20,7 @@ import (
 
 // 13:12 if it was today, Jan 2 if it was this year, Jan 2006 otherwise
 func formatDate(date, now time.Time) string {
-	date, now = date.Local(), now.Local()
+	now = now.In(date.Location())
 	switch {
 	case date.Format(time.DateOnly) == now.Format(time.DateOnly):
 		return date.Format("15:04")

@@ -48,7 +48,7 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 					@addressLine("To", message.To)
 					@addressLine("Cc", message.Cc)
 				</div>
-				<time datetime={ message.Date.Format(time.RFC3339) }>{ message.Date.Local().Format("Jan 2, 2006 15:04") }</time>
+				<time datetime={ message.Date.Format(time.RFC3339) }>{ message.Date.Format("Jan 2, 2006 15:04") }</time>
 			</div>
 			<div class="message-view-buttons" id={ "buttons-" + id }>
 				@replyButton(message.MessageSummary, me)

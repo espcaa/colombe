@@ -97,3 +97,12 @@ func (s *AuthService) DeleteSession(ctx context.Context, token string) error {
 
 	return nil
 }
+
+func (s *AuthService) CleanSessions(ctx context.Context) {
+	for {
+		if err := s.db.DeleteExpiredSessions(ctx); err != nil {
+			log.Printf("failed to delete expired sessions: %v", err)
+		}
+		time.Sleep(24 * time.Hour)
+	}
+}

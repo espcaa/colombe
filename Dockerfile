@@ -8,7 +8,6 @@ RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /colombe ./cmd/server
 # very empty image
 FROM gcr.io/distroless/static
 COPY --from=build /colombe /colombe
-COPY static /static
 ENV DB_PATH=/data/colombe.db
 VOLUME /data
 EXPOSE 8080

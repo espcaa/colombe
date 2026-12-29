@@ -4,11 +4,12 @@ import "github.com/duvlsag-mail/webmail/templates/components"
 import "github.com/duvlsag-mail/webmail/templates/layouts"
 import "github.com/duvlsag-mail/webmail/internal/icons"
 import "github.com/duvlsag-mail/webmail/db/sqlc"
+import "github.com/duvlsag-mail/webmail/static"
 import "fmt"
 import "net/url"
 
 templ Mail(folder string, settings sqlc.GetSettingsRow) {
-	@layouts.Base("Mail", []string{"/static/css/pages/mail.css"}, templ.Attributes{"data-theme": settings.Theme, "style": fmt.Sprintf("--hue-primary: %d", settings.AccentHue)}) {
+	@layouts.Base("Mail", []string{static.Path("css/pages/mail.css")}, templ.Attributes{"data-theme": settings.Theme, "style": fmt.Sprintf("--hue-primary: %d", settings.AccentHue)}) {
 		<div class="mail-layout">
 			<section class="mail-folders">
 				<div id="folders" hx-get={ "/mail/folders?folder=" + url.QueryEscape(folder) } hx-trigger="load"></div>
@@ -42,7 +43,7 @@ templ Mail(folder string, settings sqlc.GetSettingsRow) {
 		<template id="composer">
 			@components.Composer()
 		</template>
-		<script src="/static/js/mail.js" defer></script>
-		<script src="/static/js/settings.js" defer></script>
+		<script src={ static.Path("js/mail.js") } defer></script>
+		<script src={ static.Path("js/settings.js") } defer></script>
 	}
 }
