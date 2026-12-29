@@ -121,7 +121,6 @@ func FetchPage(c *imapclient.Client, folder string, before uint32) ([]MessageSum
 		UID:          true,
 		Envelope:     true,
 		InternalDate: true,
-		BodySection:  []*imap.FetchItemBodySection{headerSection},
 	}).Collect()
 
 	if err != nil {
@@ -174,11 +173,12 @@ func FetchThread(c *imapclient.Client, folder, thread string) ([]MessageSummary,
 	seen := map[string]bool{} // emails sent to yourself are in both inbox and sent
 
 	for _, name := range folders {
-		if _, err := c.Select(name, &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
-			return nil, err
-		}
-
+		// both select & search at the same time to save a round trip
+		selected := c.Select(name, &imap.SelectOptions{ReadOnly: true})
 		found, err := c.UIDSearch(criteria, nil).Wait()
+		if _, selectErr := selected.Wait(); selectErr != nil {
+			return nil, selectErr
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -255,9 +255,7 @@ func FetchMessage(c *imapclient.Client, folder string, uid uint32) (Message, err
 
 	message := Message{}
 
-	if _, err := c.Select(folder, &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
-		return Message{}, err
-	}
+	selected := c.Select(folder, &imap.SelectOptions{ReadOnly: true})
 
 	// before downloading it, get its MIME structure to not download & put in ram everything
 	msgs, err := c.Fetch(imap.UIDSetNum(imap.UID(uid)), &imap.FetchOptions{
@@ -270,6 +268,9 @@ func FetchMessage(c *imapclient.Client, folder string, uid uint32) (Message, err
 		},
 	}).Collect()
 
+	if _, selectErr := selected.Wait(); selectErr != nil {
+		return Message{}, selectErr
+	}
 	if err != nil {
 		return Message{}, err
 	}
