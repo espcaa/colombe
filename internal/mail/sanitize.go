@@ -63,6 +63,9 @@ func emailPolicy() *bluemonday.Policy {
 		"overflow", "opacity", "table-layout",
 	).Globally()
 
+	// how apple mail marks quotes
+	p.AllowAttrs("type").Matching(regexp.MustCompile(`^cite$`)).OnElements("blockquote")
+
 	// embedded images
 	p.AllowURLSchemes("cid")
 

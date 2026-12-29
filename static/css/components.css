@@ -232,8 +232,7 @@
         margin: -0.25rem -0.5rem -0.25rem 0;
     }
     .thread-card .message-view-header,
-    .message-view:has(> .thread-card + .message-view-body)
-        > .message-view-header {
+    .message-view:has(> .thread-card ~ .opened) > .message-view-header {
         .reply-button,
         .message-view-buttons:not(:has(> :not(.reply-button))) {
             display: none;
@@ -258,23 +257,26 @@
         border-width: 1px 0 0;
         border-radius: 0 0 0.5rem 0.5rem;
     }
-    .thread-card:has(+ .message-view-body) {
+    .opened:not(.thread-card ~ .opened) {
+        display: none;
+    }
+    .thread-card.opened {
         background: var(--color-surface-selected);
         margin-bottom: 0;
         border-bottom: none;
         border-radius: 0.5rem 0.5rem 0 0;
     }
-    .thread-card + .message-view-body > * {
+    .thread-card ~ .opened + .message-view-body > * {
         margin-top: 0;
         border-radius: 0 0 0.5rem 0.5rem;
     }
 
     .thread-card .message-view-body-text,
-    .thread-card + .message-view-body .message-view-body-text {
+    .thread-card ~ .opened + .message-view-body .message-view-body-text {
         padding: 0.75rem 1rem;
     }
     .thread-card .message-view-body-html,
-    .thread-card + .message-view-body .message-view-body-html {
+    .thread-card ~ .opened + .message-view-body .message-view-body-html {
         padding: 0 0.5rem;
     }
 
@@ -329,6 +331,15 @@
     }
     .composer-send {
         margin-left: auto;
+    }
+    .composer-send:not(.htmx-request) .when-sending,
+    .composer-send.htmx-request .when-idle {
+        display: none;
+    }
+    .composer-error > .alert {
+        margin: 0.5rem;
+        padding: 0.5rem;
+        border-radius: 0.5rem;
     }
 
     /* small animations*/

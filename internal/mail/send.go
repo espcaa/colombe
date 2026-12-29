@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"log"
 	"net/smtp"
 	"net/textproto"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -21,45 +23,54 @@ import (
 
 var ErrMaybeSent = errors.New("the email might have been sent")
 
-// sends a plain text reply and saves it in the sent folder
-func (p *Pool) Reply(ctx context.Context, userID uuid.UUID, original Message, to []Address, subject, text string) error {
+// embedded images would have to be attached again
+var embeddedImage = regexp.MustCompile(`<img [^>]*src="cid:[^>]*>`)
+
+// sends a reply and saves it in the sent folder
+func (p *Pool) Reply(ctx context.Context, userID uuid.UUID, original Message, to []Address, subject, text, htmlBody string) (MessageSummary, error) {
 	creds, err := p.load(ctx, userID)
 	if err != nil {
-		return err
+		return MessageSummary{}, err
 	}
 
-	raw, err := buildReply(original, creds.Username, to, subject, text)
+	sent := MessageSummary{From: []Address{{Email: creds.Username}}, To: to, Subject: subject, Date: time.Now()}
+	raw, err := buildReply(original, sent, text, htmlBody)
 	if err != nil {
-		return err
+		return MessageSummary{}, err
 	}
 
 	// don't stop halfway if the user closes the page
 	ctx = context.WithoutCancel(ctx)
 	if err := send(ctx, creds, to, raw); err != nil {
-		return err
+		return MessageSummary{}, err
 	}
 
-	err = p.Download(ctx, userID, func(c *imapclient.Client) error { return saveSent(c, raw) })
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	err = p.Download(ctx, userID, func(c *imapclient.Client) error {
+		var err error
+		sent.Folder, sent.UID, err = saveSent(c, raw)
+		return err
+	})
 	if err != nil {
 		log.Printf("reply sent but not saved: %v", err)
 	}
-	return nil
+	return sent, nil
 }
 
-func buildReply(original Message, from string, to []Address, subject, text string) ([]byte, error) {
+func buildReply(original Message, reply MessageSummary, text, htmlBody string) ([]byte, error) {
+	from := reply.From[0].Email
+
 	var h gomail.Header
-	h.SetDate(time.Now())
+	h.SetDate(reply.Date)
 	h.SetAddressList("From", []*gomail.Address{{Address: from}})
-	h.SetContentType("text/plain", map[string]string{"charset": "utf-8"})
-	h.Set("Content-Transfer-Encoding", "quoted-printable")
+	h.SetSubject(reply.Subject)
 
-	recipients := make([]*gomail.Address, len(to))
-	for i, a := range to {
-		recipients[i] = &gomail.Address{Name: a.Name, Address: a.Email}
+	to := make([]*gomail.Address, len(reply.To))
+	for i, a := range reply.To {
+		to[i] = &gomail.Address{Name: a.Name, Address: a.Email}
 	}
-	h.SetAddressList("To", recipients)
-
-	h.SetSubject(subject)
+	h.SetAddressList("To", to)
 
 	// what puts the reply in the right conversation
 	if original.MessageID != "" {
@@ -72,19 +83,41 @@ func buildReply(original Message, from string, to []Address, subject, text strin
 		return nil, err
 	}
 
-	if original.TextBody != "" && len(original.From) > 0 {
-		text += fmt.Sprintf("\n\nOn %s, %s <%s> wrote:\n\n> %s",
+	htmlBody = policy.Sanitize(htmlBody)
+	if len(original.From) > 0 {
+		wrote := fmt.Sprintf("On %s, %s wrote:",
 			original.Date.Local().Format("2 Jan 2006, at 15:04"),
-			original.From[0].Name, original.From[0].Email,
-			strings.ReplaceAll(strings.TrimSpace(original.TextBody), "\n", "\n> "))
+			strings.TrimSpace(original.From[0].Name+" <"+original.From[0].Email+">"))
+
+		if original.TextBody != "" {
+			text += "\n\n" + wrote + "\n\n> " + strings.ReplaceAll(strings.TrimSpace(original.TextBody), "\n", "\n> ")
+		}
+
+		quote := embeddedImage.ReplaceAllString(policy.Sanitize(original.HTMLBody), "")
+		if quote == "" {
+			quote = `<div style="white-space:pre-wrap">` + html.EscapeString(original.TextBody) + `</div>`
+		}
+		htmlBody += "<br><div>" + html.EscapeString(wrote) + `</div><blockquote type="cite">` + quote + "</blockquote>"
 	}
 
 	var raw bytes.Buffer
-	w, err := gomail.CreateSingleInlineWriter(&raw, h)
+	w, err := gomail.CreateInlineWriter(&raw, h)
 	if err != nil {
 		return nil, err
 	}
-	io.WriteString(w, text)
+	for _, part := range [][2]string{{"text/plain", text}, {"text/html", htmlBody}} {
+		var ph gomail.InlineHeader
+		ph.SetContentType(part[0], map[string]string{"charset": "utf-8"})
+		ph.Set("Content-Transfer-Encoding", "quoted-printable")
+		pw, err := w.CreatePart(ph)
+		if err != nil {
+			return nil, err
+		}
+		io.WriteString(pw, part[1])
+		if err := pw.Close(); err != nil {
+			return nil, err
+		}
+	}
 	err = w.Close()
 	return raw.Bytes(), err
 }
@@ -138,10 +171,10 @@ func send(ctx context.Context, creds Creds, to []Address, raw []byte) error {
 	return err
 }
 
-func saveSent(c *imapclient.Client, raw []byte) error {
+func saveSent(c *imapclient.Client, raw []byte) (string, uint32, error) {
 	folders, err := FetchFolders(c)
 	if err != nil {
-		return err
+		return "", 0, err
 	}
 
 	sent := "Sent"
@@ -154,8 +187,11 @@ func saveSent(c *imapclient.Client, raw []byte) error {
 	cmd := c.Append(sent, int64(len(raw)), &imap.AppendOptions{Flags: []imap.Flag{imap.FlagSeen}})
 	cmd.Write(raw)
 	if err := cmd.Close(); err != nil {
-		return err
+		return "", 0, err
 	}
-	_, err = cmd.Wait()
-	return err
+	data, err := cmd.Wait()
+	if err != nil {
+		return "", 0, err
+	}
+	return sent, uint32(data.UID), nil
 }

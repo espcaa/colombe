@@ -29,7 +29,7 @@ func Composer() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<form class=\"composer\"><div class=\"composer-field\"><label for=\"composer-to\">To</label> <input id=\"composer-to\" name=\"to\"> <button type=\"button\" class=\"composer-discard\" aria-label=\"Discard\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<form class=\"composer\"><input type=\"hidden\" name=\"folder\"> <input type=\"hidden\" name=\"uid\"><div class=\"composer-field\"><label for=\"composer-to\">To</label> <input id=\"composer-to\" name=\"to\"> <button type=\"button\" class=\"composer-discard\" aria-label=\"Discard\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -37,7 +37,7 @@ func Composer() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</button></div><div class=\"composer-field\"><label for=\"composer-subject\">Subject</label> <input id=\"composer-subject\" name=\"subject\"></div><div class=\"composer-body\" role=\"textbox\" aria-multiline=\"true\" aria-label=\"Message\"></div><div class=\"composer-actions\"><button type=\"button\" data-format=\"bold\" aria-label=\"Bold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</button></div><div class=\"composer-field\"><label for=\"composer-subject\">Subject</label> <input id=\"composer-subject\" name=\"subject\"></div><div class=\"composer-body\" role=\"textbox\" aria-multiline=\"true\" aria-label=\"Message\"></div><div class=\"composer-error\" role=\"alert\"></div><div class=\"composer-actions\"><button type=\"button\" data-format=\"bold\" aria-label=\"Bold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -77,7 +77,7 @@ func Composer() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</button> <button class=\"composer-send\" disabled>Send</button></div></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</button><button type=\"button\" class=\"composer-send\" hx-post=\"/mail/send\" hx-target=\"previous .composer-error\" hx-disabled-elt=\"this\"><span class=\"when-idle\">Send</span> <span class=\"when-sending\">Sending…</span></button></div></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

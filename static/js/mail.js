@@ -22,13 +22,18 @@ function composerText() {
   return document.querySelector("#reader .composer-body")?.textContent.trim();
 }
 
-async function startReply({ to, subject }) {
+async function startReply(button) {
   const composer = document
     .querySelector("#composer")
     .content.firstElementChild.cloneNode(true);
-  composer.elements.to.value = to;
-  composer.elements.subject.value = subject;
-  document.querySelector("#reader .message-view-header").after(composer); // always on top of the thread
+  for (const name in button.dataset)
+    composer.elements[name].value = button.dataset[name];
+
+  // on top of the email it replies to
+  const card =
+    button.closest(".thread-card") ?? document.querySelector("#reader .opened");
+  card.before(composer);
+  htmx.process(composer);
   composer.scrollIntoView({ block: "nearest" });
   await Promise.all([
     import("/static/js/vendor/purify.min.js"),
@@ -45,8 +50,9 @@ async function startReply({ to, subject }) {
   editor.focus();
 }
 
-// false if the user wants to keep writing
+// false if the user wants to keep writing, or if it's being sent
 function closeComposer() {
+  if (document.querySelector(".composer-send.htmx-request")) return false;
   if (composerText() && !confirm("Discard this email?")) return false;
 
   editor?.destroy();
@@ -57,7 +63,7 @@ function closeComposer() {
 
 document.addEventListener("click", (e) => {
   const reply = e.target.closest(".reply-button");
-  if (reply && closeComposer()) startReply(reply.dataset);
+  if (reply && closeComposer()) startReply(reply);
   if (e.target.closest(".composer-discard")) closeComposer();
 
   const button = e.target.closest("[data-format]");
@@ -65,6 +71,30 @@ document.addEventListener("click", (e) => {
     const [tag, add, remove] = formats[button.dataset.format];
     editor.hasFormat(tag) ? remove() : add();
   }
+});
+
+document.addEventListener("htmx:configRequest", (e) => {
+  if (!e.detail.elt.matches(".composer-send")) return;
+
+  e.detail.parameters.html = editor.getHTML();
+  e.detail.parameters.text = document.querySelector(
+    "#reader .composer-body",
+  ).innerText;
+});
+
+document.addEventListener("htmx:afterRequest", (e) => {
+  if (!e.detail.elt.matches(".composer-send") || !e.detail.successful) return;
+
+  editor.setHTML("");
+  closeComposer();
+  document.querySelector("#reader").scrollTop = 0; // show the new card
+});
+
+document.addEventListener("htmx:sendError", (e) => {
+  if (!e.detail.elt.matches(".composer-send")) return;
+
+  document.querySelector("#reader .composer-error").innerHTML =
+    '<div class="alert alert--danger">Connection lost, check your Sent folder before trying again</div>';
 });
 
 // keep the text selected when clicking on a format button
@@ -99,7 +129,7 @@ document.addEventListener("htmx:beforeRequest", (e) => {
 });
 
 document.addEventListener("htmx:beforeSwap", (e) => {
-  if (e.detail.xhr.status === 500) {
+  if (e.detail.xhr.status >= 400) {
     e.detail.shouldSwap = true;
     e.detail.selectOverride = "unset"; // errors don't have what hx-select looks for
   }

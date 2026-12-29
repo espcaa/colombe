@@ -73,6 +73,12 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 				}
 			</div>
 		</div>
+		// only shown when there are newer messages above
+		<div class="thread-card opened" id={ "card-" + id }>
+			<div class="message-row-item-header">
+				@threadSummary(message.MessageSummary, me)
+			</div>
+		</div>
 		<div class="message-view-body" id={ id }>
 			if message.TextBody != "" {
 				{{ text, quote := mail.SplitQuote(message.TextBody) }}
@@ -103,19 +109,23 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 	></div>
 }
 
-// newer messages go between the header and the body of the opened one
+// newer messages go between the header and the opened one
 templ Thread(msgs []mail.MessageSummary, opened int, me string) {
 	if opened > 0 {
-		<div hx-swap-oob={ "beforebegin:#" + messageID(msgs[opened].Folder, msgs[opened].UID) }>
+		<div hx-swap-oob={ "beforebegin:#card-" + messageID(msgs[opened].Folder, msgs[opened].UID) }>
 			@threadCards(msgs[:opened], me)
-			<div class="thread-card">
-				<div class="message-row-item-header">
-					@threadSummary(msgs[opened], me)
-				</div>
-			</div>
 		</div>
 	}
 	@threadCards(msgs[opened+1:], me)
+}
+
+// the reply that was just sent goes on top
+templ Sent(m mail.MessageSummary) {
+	if m.UID != 0 {
+		<div hx-swap-oob="afterend:#reader > .message-view > .message-view-header">
+			@threadCards([]mail.MessageSummary{m}, m.From[0].Email)
+		</div>
+	}
 }
 
 templ threadCards(msgs []mail.MessageSummary, me string) {
@@ -158,7 +168,7 @@ func replyTo(m mail.MessageSummary, me string) string {
 }
 
 templ replyButton(m mail.MessageSummary, me string) {
-	<button type="button" class="reply-button" data-to={ replyTo(m, me) } data-subject={ "Re: " + strings.TrimPrefix(m.Subject, "Re: ") }>
+	<button type="button" class="reply-button" data-folder={ m.Folder } data-uid={ fmt.Sprint(m.UID) } data-to={ replyTo(m, me) } data-subject={ "Re: " + strings.TrimPrefix(m.Subject, "Re: ") }>
 		@icons.Icon("reply") Reply
 	</button>
 }

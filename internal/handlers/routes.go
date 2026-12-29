@@ -31,6 +31,7 @@ func (h *MailHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/mail/list", h.HandleMessageList)
 	r.Get("/mail/view", h.HandleMessageView)
 	r.Get("/mail/thread", h.HandleThread)
+	r.Post("/mail/send", h.HandleSend)
 	r.Get("/mail/folders", h.HandleFolders)
 	r.Get("/mail/attachment", h.HandleAttachment)
 }
