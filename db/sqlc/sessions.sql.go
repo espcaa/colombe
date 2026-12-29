@@ -7,44 +7,33 @@ package sqlc
 
 import (
 	"context"
+	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/google/uuid"
 )
 
-const createSession = `-- name: CreateSession :one
-INSERT INTO sessions (user_id, token_hash, ip_address, user_agent, expires_at)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, user_id, token_hash, ip_address, user_agent, last_seen_at, expires_at, created_at
+const createSession = `-- name: CreateSession :exec
+INSERT INTO sessions (token_hash, user_id, ip_address, user_agent, expires_at)
+VALUES (?, ?, ?, ?, ?)
 `
 
 type CreateSessionParams struct {
-	UserID    pgtype.UUID        `json:"user_id"`
-	TokenHash string             `json:"token_hash"`
-	IpAddress string             `json:"ip_address"`
-	UserAgent string             `json:"user_agent"`
-	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	TokenHash string
+	UserID    uuid.UUID
+	IpAddress string
+	UserAgent string
+	ExpiresAt time.Time
 }
 
-func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error) {
-	row := q.db.QueryRow(ctx, createSession,
-		arg.UserID,
+func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
+	_, err := q.db.ExecContext(ctx, createSession,
 		arg.TokenHash,
+		arg.UserID,
 		arg.IpAddress,
 		arg.UserAgent,
 		arg.ExpiresAt,
 	)
-	var i Session
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.TokenHash,
-		&i.IpAddress,
-		&i.UserAgent,
-		&i.LastSeenAt,
-		&i.ExpiresAt,
-		&i.CreatedAt,
-	)
-	return i, err
+	return err
 }
 
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec
@@ -53,59 +42,34 @@ WHERE expires_at < CURRENT_TIMESTAMP
 `
 
 func (q *Queries) DeleteExpiredSessions(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, deleteExpiredSessions)
+	_, err := q.db.ExecContext(ctx, deleteExpiredSessions)
 	return err
 }
 
 const deleteSessionByTokenHash = `-- name: DeleteSessionByTokenHash :exec
 DELETE FROM sessions
-WHERE token_hash = $1
+WHERE token_hash = ?
 `
 
 func (q *Queries) DeleteSessionByTokenHash(ctx context.Context, tokenHash string) error {
-	_, err := q.db.Exec(ctx, deleteSessionByTokenHash, tokenHash)
+	_, err := q.db.ExecContext(ctx, deleteSessionByTokenHash, tokenHash)
 	return err
 }
 
 const getSessionByTokenHash = `-- name: GetSessionByTokenHash :one
-SELECT id, user_id, token_hash, ip_address, user_agent, last_seen_at, expires_at, created_at
+SELECT token_hash, user_id, ip_address, user_agent, expires_at, created_at
 FROM sessions
-WHERE token_hash = $1
+WHERE token_hash = ?
 `
 
 func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash string) (Session, error) {
-	row := q.db.QueryRow(ctx, getSessionByTokenHash, tokenHash)
+	row := q.db.QueryRowContext(ctx, getSessionByTokenHash, tokenHash)
 	var i Session
 	err := row.Scan(
-		&i.ID,
-		&i.UserID,
 		&i.TokenHash,
+		&i.UserID,
 		&i.IpAddress,
 		&i.UserAgent,
-		&i.LastSeenAt,
-		&i.ExpiresAt,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const updateSessionLastSeen = `-- name: UpdateSessionLastSeen :one
-UPDATE sessions
-SET last_seen_at = CURRENT_TIMESTAMP
-WHERE token_hash = $1
-RETURNING id, user_id, token_hash, ip_address, user_agent, last_seen_at, expires_at, created_at
-`
-
-func (q *Queries) UpdateSessionLastSeen(ctx context.Context, tokenHash string) (Session, error) {
-	row := q.db.QueryRow(ctx, updateSessionLastSeen, tokenHash)
-	var i Session
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.TokenHash,
-		&i.IpAddress,
-		&i.UserAgent,
-		&i.LastSeenAt,
 		&i.ExpiresAt,
 		&i.CreatedAt,
 	)

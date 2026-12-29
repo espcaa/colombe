@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -10,8 +11,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/duvlsag-mail/webmail/db/sqlc"
 	"github.com/duvlsag-mail/webmail/internal/crypto"
@@ -39,20 +38,14 @@ func (s *AuthService) CreateSession(ctx context.Context, userID uuid.UUID, ipAdr
 	hashedToken := crypto.Hash(token)
 
 	args := sqlc.CreateSessionParams{
-		UserID: pgtype.UUID{
-			Bytes: userID,
-			Valid: true,
-		},
+		UserID:    userID,
 		TokenHash: hashedToken,
 		IpAddress: ipAdress,
 		UserAgent: userAgent,
-		ExpiresAt: pgtype.Timestamptz{
-			Time:  time.Now().Add(SessionDuration),
-			Valid: true,
-		},
+		ExpiresAt: time.Now().UTC().Add(SessionDuration),
 	}
 
-	_, err = s.db.CreateSession(ctx, args)
+	err = s.db.CreateSession(ctx, args)
 
 	if err != nil {
 		log.Printf("failed to create session: %v", err)
@@ -80,18 +73,18 @@ func (s *AuthService) VerifySession(ctx context.Context, token string) (uuid.UUI
 
 	session, err := s.db.GetSessionByTokenHash(ctx, hashedToken)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, sql.ErrNoRows) {
 			return uuid.Nil, ErrSessionNotFound
 		}
 		return uuid.Nil, fmt.Errorf("%w: %v", ErrDbError, err)
 	}
 
 	// check if the session didn't expire
-	if !session.ExpiresAt.Valid || session.ExpiresAt.Time.Before(time.Now()) {
+	if session.ExpiresAt.Before(time.Now()) {
 		return uuid.Nil, ErrSessionExpired
 	}
 
-	return session.UserID.Bytes, nil
+	return session.UserID, nil
 }
 
 func (s *AuthService) DeleteSession(ctx context.Context, token string) error {

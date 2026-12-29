@@ -1,22 +1,15 @@
--- name: CreateSession :one
-INSERT INTO sessions (user_id, token_hash, ip_address, user_agent, expires_at)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, user_id, token_hash, ip_address, user_agent, last_seen_at, expires_at, created_at;
+-- name: CreateSession :exec
+INSERT INTO sessions (token_hash, user_id, ip_address, user_agent, expires_at)
+VALUES (?, ?, ?, ?, ?);
 
 -- name: GetSessionByTokenHash :one
-SELECT id, user_id, token_hash, ip_address, user_agent, last_seen_at, expires_at, created_at
+SELECT *
 FROM sessions
-WHERE token_hash = $1;
-
--- name: UpdateSessionLastSeen :one
-UPDATE sessions
-SET last_seen_at = CURRENT_TIMESTAMP
-WHERE token_hash = $1
-RETURNING id, user_id, token_hash, ip_address, user_agent, last_seen_at, expires_at, created_at;
+WHERE token_hash = ?;
 
 -- name: DeleteSessionByTokenHash :exec
 DELETE FROM sessions
-WHERE token_hash = $1;
+WHERE token_hash = ?;
 
 -- name: DeleteExpiredSessions :exec
 DELETE FROM sessions
