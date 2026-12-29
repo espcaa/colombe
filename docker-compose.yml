@@ -3,9 +3,10 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      DB_PATH: /data/colombe.db
       IMAP_ENCRYPTION_KEY: ${IMAP_ENCRYPTION_KEY}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
     ports:
       - "8080:8080"
     volumes:
+      # change it to wherever you want the sqlite to be
       - ./data:/data
