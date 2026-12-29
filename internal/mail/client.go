@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"io"
+	"mime"
 	"net"
 	"regexp"
 	"slices"
@@ -15,7 +16,7 @@ import (
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/emersion/go-message"
-	_ "github.com/emersion/go-message/charset"
+	"github.com/emersion/go-message/charset"
 )
 
 const pageSize = 50
@@ -75,7 +76,11 @@ func dial(ctx context.Context, cfg Config) (*imapclient.Client, net.Conn, error)
 		return nil, nil, err
 	}
 
-	options := &imapclient.Options{TLSConfig: tlsConfig}
+	options := &imapclient.Options{
+		TLSConfig: tlsConfig,
+		// add support for non-utf8 charsets
+		WordDecoder: &mime.WordDecoder{CharsetReader: charset.Reader},
+	}
 	var client *imapclient.Client
 	if cfg.Encryption == "starttls" {
 		client, err = imapclient.NewStartTLS(conn, options)
