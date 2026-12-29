@@ -68,13 +68,66 @@
     #settings {
         width: min(30rem, 100% - 2rem);
         margin: auto;
-        border: 1px solid var(--color-border);
+        border: 2px solid var(--color-border);
         border-radius: 0.5rem;
         background: var(--color-surface);
         color: var(--color-ink);
     }
     #settings::backdrop {
         background: rgb(0 0 0 / 50%);
+    }
+    .settings-fields {
+        display: grid;
+        gap: 0.75rem;
+        padding: 1rem;
+    }
+    .settings-fields h3 {
+        font: inherit;
+    }
+    .settings-fields > h3:not(:first-child) {
+        margin-top: 0.75rem;
+    }
+    .settings-error:empty {
+        display: none;
+    }
+    .settings-fields [type="range"] {
+        appearance: none;
+        --rainbow: linear-gradient(
+            in oklch to right,
+            oklch(65% 0.2 0),
+            oklch(68% 0.2 45) 12.5%,
+            oklch(88% 0.18 100) 27.8%,
+            oklch(70% 0.2 145) 40.3%,
+            oklch(65% 0.2 255) 70.8%,
+            oklch(65% 0.2 360)
+        );
+        /* picked color */
+        --picked: var(--rainbow) calc(var(--hue-primary) / 360 * 100%) / 3600%
+            100%;
+        background: var(--rainbow);
+        height: 2.625rem;
+        padding: 0;
+        cursor: pointer;
+    }
+
+    /* handle thingy */
+    .settings-fields ::-webkit-slider-thumb {
+        appearance: none;
+        width: 1.5rem;
+        height: 3.125rem;
+        border: 4px solid white;
+        box-shadow: 0 0 0 1px oklch(65% 0 0);
+        border-radius: 0.5rem;
+        background: var(--picked);
+    }
+    .settings-fields ::-moz-range-thumb {
+        box-sizing: border-box;
+        width: 1.5rem;
+        height: 3.125rem;
+        border: 4px solid white;
+        box-shadow: 0 0 0 1px oklch(65% 0 0);
+        border-radius: 0.5rem;
+        background: var(--picked);
     }
 
     .mail-loading {

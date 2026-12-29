@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
+	"github.com/duvlsag-mail/webmail/db/sqlc"
 	"github.com/duvlsag-mail/webmail/internal/mail"
 	"github.com/duvlsag-mail/webmail/templates/components"
 	"github.com/duvlsag-mail/webmail/templates/pages"
@@ -22,11 +23,13 @@ import (
 
 type MailHandler struct {
 	pool *mail.Pool
+	db   *sqlc.Queries
 }
 
-func NewMailHandler(pool *mail.Pool) *MailHandler {
+func NewMailHandler(pool *mail.Pool, db *sqlc.Queries) *MailHandler {
 	return &MailHandler{
 		pool: pool,
+		db:   db,
 	}
 }
 
@@ -200,7 +203,14 @@ func (h *MailHandler) HandleHome(w http.ResponseWriter, r *http.Request) {
 		folder = "INBOX"
 	}
 
-	templ.Handler(pages.Mail(folder)).ServeHTTP(w, r)
+	settings, err := h.db.GetSettings(r.Context(), r.Context().Value(userIDKey).(uuid.UUID))
+	if err != nil {
+		log.Printf("failed to get settings: %v", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	templ.Handler(pages.Mail(folder, settings)).ServeHTTP(w, r)
 }
 
 func (h *MailHandler) HandleAttachment(w http.ResponseWriter, r *http.Request) {

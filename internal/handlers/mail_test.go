@@ -18,7 +18,7 @@ func TestMailErrorsAreNotLeaked(t *testing.T) {
 	pool := mail.NewPool(func(context.Context, uuid.UUID) (mail.Creds, error) {
 		return mail.Creds{}, errors.New("<img src=x onerror=alert(1)>")
 	}, time.Minute)
-	h := NewMailHandler(pool)
+	h := NewMailHandler(pool, nil)
 
 	for _, tc := range []struct {
 		name, url, want string

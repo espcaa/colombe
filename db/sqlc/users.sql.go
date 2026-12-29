@@ -31,7 +31,7 @@ func (q *Queries) GetSettings(ctx context.Context, id uuid.UUID) (GetSettingsRow
 }
 
 const getUserWithDomain = `-- name: GetUserWithDomain :one
-SELECT u.email, u.encrypted_imap_password, d.imap_host, d.imap_port, d.imap_encryption, d.smtp_host, d.smtp_port, d.smtp_encryption, d.allow_insecure_tls
+SELECT u.email, u.display_name, u.encrypted_imap_password, d.imap_host, d.imap_port, d.imap_encryption, d.smtp_host, d.smtp_port, d.smtp_encryption, d.allow_insecure_tls
 FROM users u
 JOIN domains d ON u.domain_id = d.id
 WHERE u.id = ?
@@ -39,6 +39,7 @@ WHERE u.id = ?
 
 type GetUserWithDomainRow struct {
 	Email                 string
+	DisplayName           string
 	EncryptedImapPassword []byte
 	ImapHost              string
 	ImapPort              int64
@@ -54,6 +55,7 @@ func (q *Queries) GetUserWithDomain(ctx context.Context, id uuid.UUID) (GetUserW
 	var i GetUserWithDomainRow
 	err := row.Scan(
 		&i.Email,
+		&i.DisplayName,
 		&i.EncryptedImapPassword,
 		&i.ImapHost,
 		&i.ImapPort,

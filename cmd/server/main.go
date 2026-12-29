@@ -59,7 +59,7 @@ func main() {
 	authHandler := handlers.NewAuthHandler(authService, imapPool)
 	authHandler.RegisterRoutes(r) // public routes
 
-	mailHandler := handlers.NewMailHandler(imapPool)
+	mailHandler := handlers.NewMailHandler(imapPool, queries)
 	r.Group(func(r chi.Router) {
 		r.Use(handlers.RequireAuth(authService))
 		mailHandler.RegisterRoutes(r)

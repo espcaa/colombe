@@ -42,6 +42,7 @@ func loadIMAPCreds(ctx context.Context, db *sqlc.Queries, masterKey []byte, user
 			Encryption:       res.SmtpEncryption,
 			AllowInsecureTLS: res.AllowInsecureTls,
 		},
+		Name:     res.DisplayName,
 		Username: res.Email,
 		Password: string(password),
 	}, nil

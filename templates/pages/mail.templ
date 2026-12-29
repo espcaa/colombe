@@ -3,10 +3,12 @@ package pages
 import "github.com/duvlsag-mail/webmail/templates/components"
 import "github.com/duvlsag-mail/webmail/templates/layouts"
 import "github.com/duvlsag-mail/webmail/internal/icons"
+import "github.com/duvlsag-mail/webmail/db/sqlc"
+import "fmt"
 import "net/url"
 
-templ Mail(folder string) {
-	@layouts.Base("Mail", []string{"/static/css/pages/mail.css"}) {
+templ Mail(folder string, settings sqlc.GetSettingsRow) {
+	@layouts.Base("Mail", []string{"/static/css/pages/mail.css"}, templ.Attributes{"data-theme": settings.Theme, "style": fmt.Sprintf("--hue-primary: %d", settings.AccentHue)}) {
 		<div class="mail-layout">
 			<section class="mail-folders">
 				<div id="folders" hx-get={ "/mail/folders?folder=" + url.QueryEscape(folder) } hx-trigger="load"></div>
@@ -36,12 +38,7 @@ templ Mail(folder string) {
 				<p class="mail-reader-empty">Select a message to read</p>
 			</section>
 		</div>
-		<dialog id="settings" aria-labelledby="settings-title">
-			<form method="dialog" class="settings-header">
-				<h2 id="settings-title">Settings</h2>
-				<button type="submit" aria-label="Close">@icons.Icon("x")</button>
-			</form>
-		</dialog>
+		@components.Settings(settings)
 		<template id="composer">
 			@components.Composer()
 		</template>
