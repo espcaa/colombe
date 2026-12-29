@@ -30,6 +30,7 @@ templ Settings(s sqlc.GetSettingsRow) {
 			<h3 id="settings-color">Color</h3>
 			<input type="range" name="hue" min="0" max="360" step="5" value={ fmt.Sprint(s.AccentHue) } aria-labelledby="settings-color"/>
 			<div class="settings-error" role="alert"></div>
+			<a href="https://github.com/espcaa/colombe" target="_blank">Source code</a>
 		</form>
 	</dialog>
 }
