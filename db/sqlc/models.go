@@ -5,39 +5,36 @@
 package sqlc
 
 import (
-	"github.com/jackc/pgx/v5/pgtype"
+	"time"
+
+	"github.com/google/uuid"
 )
 
 type Domain struct {
-	ID                 pgtype.UUID        `json:"id"`
-	Name               string             `json:"name"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
-	ImapHost           string             `json:"imap_host"`
-	ImapUsernameFormat string             `json:"imap_username_format"`
-	ImapPort           int32              `json:"imap_port"`
-	ImapEncryption     string             `json:"imap_encryption"`
-	SmtpHost           string             `json:"smtp_host"`
-	SmtpPort           int32              `json:"smtp_port"`
-	SmtpEncryption     string             `json:"smtp_encryption"`
-	AllowInsecureTls   bool               `json:"allow_insecure_tls"`
+	ID               int64
+	Name             string
+	ImapHost         string
+	ImapPort         int64
+	ImapEncryption   string
+	SmtpHost         string
+	SmtpPort         int64
+	SmtpEncryption   string
+	AllowInsecureTls bool
 }
 
 type Session struct {
-	ID         pgtype.UUID        `json:"id"`
-	UserID     pgtype.UUID        `json:"user_id"`
-	TokenHash  string             `json:"token_hash"`
-	IpAddress  string             `json:"ip_address"`
-	UserAgent  string             `json:"user_agent"`
-	LastSeenAt pgtype.Timestamptz `json:"last_seen_at"`
-	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
-	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	TokenHash string
+	UserID    uuid.UUID
+	IpAddress string
+	UserAgent string
+	ExpiresAt time.Time
+	CreatedAt time.Time
 }
 
 type User struct {
-	ID                    pgtype.UUID        `json:"id"`
-	DomainID              pgtype.UUID        `json:"domain_id"`
-	Email                 string             `json:"email"`
-	EncryptedImapPassword []byte             `json:"encrypted_imap_password"`
-	CreatedAt             pgtype.Timestamptz `json:"created_at"`
-	AuthStatus            string             `json:"auth_status"`
+	ID                    uuid.UUID
+	DomainID              int64
+	Email                 string
+	EncryptedImapPassword []byte
+	CreatedAt             time.Time
 }

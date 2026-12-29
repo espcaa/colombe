@@ -2,8 +2,6 @@
 
 to run this, you need to have:
 
-- docker
-- goose
 - templ
 - sqlc
 - go>=1.27.1
@@ -13,6 +11,17 @@ dev env:
 ```
 make dev
 ```
+
+everything is stored in `data/colombe.db`. \
+you can configure the path by adding a `DB_PATH` to your .env
+
+## adding a domain
+
+```
+sqlite3 data/colombe.db "INSERT INTO domains (name, imap_host, smtp_host) VALUES ('example.com', 'imap.example.com', 'smtp.example.com')"
+```
+
+see `db/migrations/001_init.sql`
 
 ## reverse proxy
 

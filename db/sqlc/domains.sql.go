@@ -7,44 +7,21 @@ package sqlc
 
 import (
 	"context"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const createDomain = `-- name: CreateDomain :one
-INSERT INTO domains (name)
-VALUES ($1)
-RETURNING id, name, created_at
-`
-
-type CreateDomainRow struct {
-	ID        pgtype.UUID        `json:"id"`
-	Name      string             `json:"name"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-}
-
-func (q *Queries) CreateDomain(ctx context.Context, name string) (CreateDomainRow, error) {
-	row := q.db.QueryRow(ctx, createDomain, name)
-	var i CreateDomainRow
-	err := row.Scan(&i.ID, &i.Name, &i.CreatedAt)
-	return i, err
-}
-
 const getDomainByName = `-- name: GetDomainByName :one
-SELECT id, name, created_at, imap_host, imap_username_format, imap_port, imap_encryption, smtp_host, smtp_port, smtp_encryption, allow_insecure_tls
+SELECT id, name, imap_host, imap_port, imap_encryption, smtp_host, smtp_port, smtp_encryption, allow_insecure_tls
 FROM domains
-WHERE name = $1
+WHERE name = ?
 `
 
 func (q *Queries) GetDomainByName(ctx context.Context, name string) (Domain, error) {
-	row := q.db.QueryRow(ctx, getDomainByName, name)
+	row := q.db.QueryRowContext(ctx, getDomainByName, name)
 	var i Domain
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.CreatedAt,
 		&i.ImapHost,
-		&i.ImapUsernameFormat,
 		&i.ImapPort,
 		&i.ImapEncryption,
 		&i.SmtpHost,

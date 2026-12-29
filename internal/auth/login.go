@@ -11,6 +11,7 @@ import (
 	"github.com/duvlsag-mail/webmail/db/sqlc"
 	"github.com/duvlsag-mail/webmail/internal/crypto"
 	"github.com/duvlsag-mail/webmail/internal/mail"
+	"github.com/google/uuid"
 )
 
 var (
@@ -111,29 +112,26 @@ func (s *AuthService) Login(ctx context.Context, input LoginInput) (string, erro
 
 	// upsert the user
 	upsertUserArgs := sqlc.UpsertUserParams{
+		ID:                    uuid.New(),
 		DomainID:              dbDomain.ID,
 		Email:                 input.Email,
 		EncryptedImapPassword: []byte(encryptedPassword),
 	}
 
-	row, err := s.db.UpsertUser(ctx, upsertUserArgs)
+	userID, err := s.db.UpsertUser(ctx, upsertUserArgs)
 	if err != nil {
 		return "", ErrDatabaseError
 	}
-	// check if the user exists
-	if !row.ID.Valid {
-		return "", ErrInvalidCredentials
-	}
 
 	// create a session
-	token, err := s.CreateSession(ctx, row.ID.Bytes, input.IpAddress, input.UserAgent)
+	token, err := s.CreateSession(ctx, userID, input.IpAddress, input.UserAgent)
 
 	if err != nil {
 		return "", err
 	}
 
 	// add the connection to the pool once the session is created successfully
-	s.imapPool.Put(row.ID.Bytes, conn)
+	s.imapPool.Put(userID, conn)
 
 	return token, nil
 }

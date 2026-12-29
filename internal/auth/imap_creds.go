@@ -5,7 +5,6 @@ import (
 	"strconv"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/duvlsag-mail/webmail/db/sqlc"
 	"github.com/duvlsag-mail/webmail/internal/crypto"
@@ -20,10 +19,7 @@ func NewIMAPCredsLoader(db *sqlc.Queries, masterKey []byte) mail.CredsLoader {
 }
 
 func loadIMAPCreds(ctx context.Context, db *sqlc.Queries, masterKey []byte, userID uuid.UUID) (mail.Creds, error) {
-	res, err := db.GetUserWithDomain(ctx, pgtype.UUID{
-		Bytes: userID,
-		Valid: true,
-	})
+	res, err := db.GetUserWithDomain(ctx, userID)
 	if err != nil {
 		return mail.Creds{}, err
 	}

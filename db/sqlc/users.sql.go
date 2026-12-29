@@ -8,105 +8,30 @@ package sqlc
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/google/uuid"
 )
-
-const createUser = `-- name: CreateUser :one
-INSERT INTO users (domain_id, email, encrypted_imap_password)
-VALUES ($1, $2, $3)
-RETURNING id, domain_id, email, encrypted_imap_password, auth_status, created_at
-`
-
-type CreateUserParams struct {
-	DomainID              pgtype.UUID `json:"domain_id"`
-	Email                 string      `json:"email"`
-	EncryptedImapPassword []byte      `json:"encrypted_imap_password"`
-}
-
-type CreateUserRow struct {
-	ID                    pgtype.UUID        `json:"id"`
-	DomainID              pgtype.UUID        `json:"domain_id"`
-	Email                 string             `json:"email"`
-	EncryptedImapPassword []byte             `json:"encrypted_imap_password"`
-	AuthStatus            string             `json:"auth_status"`
-	CreatedAt             pgtype.Timestamptz `json:"created_at"`
-}
-
-func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
-	row := q.db.QueryRow(ctx, createUser, arg.DomainID, arg.Email, arg.EncryptedImapPassword)
-	var i CreateUserRow
-	err := row.Scan(
-		&i.ID,
-		&i.DomainID,
-		&i.Email,
-		&i.EncryptedImapPassword,
-		&i.AuthStatus,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, domain_id, email, encrypted_imap_password, created_at, auth_status
-FROM users
-WHERE email = $1
-`
-
-func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
-	row := q.db.QueryRow(ctx, getUserByEmail, email)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.DomainID,
-		&i.Email,
-		&i.EncryptedImapPassword,
-		&i.CreatedAt,
-		&i.AuthStatus,
-	)
-	return i, err
-}
-
-const getUserById = `-- name: GetUserById :one
-SELECT id, domain_id, email, encrypted_imap_password, created_at, auth_status
-FROM users
-WHERE id = $1
-`
-
-func (q *Queries) GetUserById(ctx context.Context, id pgtype.UUID) (User, error) {
-	row := q.db.QueryRow(ctx, getUserById, id)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.DomainID,
-		&i.Email,
-		&i.EncryptedImapPassword,
-		&i.CreatedAt,
-		&i.AuthStatus,
-	)
-	return i, err
-}
 
 const getUserWithDomain = `-- name: GetUserWithDomain :one
 SELECT u.email, u.encrypted_imap_password, d.imap_host, d.imap_port, d.imap_encryption, d.smtp_host, d.smtp_port, d.smtp_encryption, d.allow_insecure_tls
 FROM users u
 JOIN domains d ON u.domain_id = d.id
-WHERE u.id = $1
+WHERE u.id = ?
 `
 
 type GetUserWithDomainRow struct {
-	Email                 string `json:"email"`
-	EncryptedImapPassword []byte `json:"encrypted_imap_password"`
-	ImapHost              string `json:"imap_host"`
-	ImapPort              int32  `json:"imap_port"`
-	ImapEncryption        string `json:"imap_encryption"`
-	SmtpHost              string `json:"smtp_host"`
-	SmtpPort              int32  `json:"smtp_port"`
-	SmtpEncryption        string `json:"smtp_encryption"`
-	AllowInsecureTls      bool   `json:"allow_insecure_tls"`
+	Email                 string
+	EncryptedImapPassword []byte
+	ImapHost              string
+	ImapPort              int64
+	ImapEncryption        string
+	SmtpHost              string
+	SmtpPort              int64
+	SmtpEncryption        string
+	AllowInsecureTls      bool
 }
 
-func (q *Queries) GetUserWithDomain(ctx context.Context, id pgtype.UUID) (GetUserWithDomainRow, error) {
-	row := q.db.QueryRow(ctx, getUserWithDomain, id)
+func (q *Queries) GetUserWithDomain(ctx context.Context, id uuid.UUID) (GetUserWithDomainRow, error) {
+	row := q.db.QueryRowContext(ctx, getUserWithDomain, id)
 	var i GetUserWithDomainRow
 	err := row.Scan(
 		&i.Email,
@@ -122,60 +47,30 @@ func (q *Queries) GetUserWithDomain(ctx context.Context, id pgtype.UUID) (GetUse
 	return i, err
 }
 
-const updateUserImapPassword = `-- name: UpdateUserImapPassword :exec
-UPDATE users
-SET encrypted_imap_password = $1
-WHERE id = $2
-`
-
-type UpdateUserImapPasswordParams struct {
-	EncryptedImapPassword []byte      `json:"encrypted_imap_password"`
-	ID                    pgtype.UUID `json:"id"`
-}
-
-func (q *Queries) UpdateUserImapPassword(ctx context.Context, arg UpdateUserImapPasswordParams) error {
-	_, err := q.db.Exec(ctx, updateUserImapPassword, arg.EncryptedImapPassword, arg.ID)
-	return err
-}
-
 const upsertUser = `-- name: UpsertUser :one
-INSERT INTO users (
-    domain_id,
-    email,
-    encrypted_imap_password
-) VALUES (
-    $1, $2, $3
-)
+INSERT INTO users (id, domain_id, email, encrypted_imap_password)
+VALUES (?, ?, ?, ?)
 ON CONFLICT (email) DO UPDATE SET
-    domain_id = EXCLUDED.domain_id,
-    encrypted_imap_password = EXCLUDED.encrypted_imap_password,
-    auth_status = 'active'
-RETURNING id, domain_id, email, auth_status, created_at
+    domain_id = excluded.domain_id,
+    encrypted_imap_password = excluded.encrypted_imap_password
+RETURNING id
 `
 
 type UpsertUserParams struct {
-	DomainID              pgtype.UUID `json:"domain_id"`
-	Email                 string      `json:"email"`
-	EncryptedImapPassword []byte      `json:"encrypted_imap_password"`
+	ID                    uuid.UUID
+	DomainID              int64
+	Email                 string
+	EncryptedImapPassword []byte
 }
 
-type UpsertUserRow struct {
-	ID         pgtype.UUID        `json:"id"`
-	DomainID   pgtype.UUID        `json:"domain_id"`
-	Email      string             `json:"email"`
-	AuthStatus string             `json:"auth_status"`
-	CreatedAt  pgtype.Timestamptz `json:"created_at"`
-}
-
-func (q *Queries) UpsertUser(ctx context.Context, arg UpsertUserParams) (UpsertUserRow, error) {
-	row := q.db.QueryRow(ctx, upsertUser, arg.DomainID, arg.Email, arg.EncryptedImapPassword)
-	var i UpsertUserRow
-	err := row.Scan(
-		&i.ID,
-		&i.DomainID,
-		&i.Email,
-		&i.AuthStatus,
-		&i.CreatedAt,
+func (q *Queries) UpsertUser(ctx context.Context, arg UpsertUserParams) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, upsertUser,
+		arg.ID,
+		arg.DomainID,
+		arg.Email,
+		arg.EncryptedImapPassword,
 	)
-	return i, err
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
