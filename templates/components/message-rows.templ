@@ -43,8 +43,7 @@ func names(addrs []mail.Address) string {
 
 templ MessageRows(folder string, msgs []mail.MessageSummary, next uint32, me, newer string) {
 	if newer != "" {
-		// replaced by the new emails, and by another one of these
-		<div hx-get={ newer } hx-trigger="new-mail from:body delay:500ms" hx-swap="outerHTML"></div>
+		<div hx-get={ newer } hx-trigger="new-mail from:body delay:500ms, every 60s" hx-swap="outerHTML"></div>
 	}
 	for _, m := range msgs {
 		<a class="message-row" hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d", url.QueryEscape(folder), m.UID) } hx-trigger="click" hx-target="#reader" hx-swap="innerHTML">

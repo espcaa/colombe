@@ -2,8 +2,8 @@ package handlers
 
 import (
 	"fmt"
-	"log"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -17,11 +17,21 @@ func (h *MailHandler) HandleEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Accel-Buffering", "no") // nginx would hold the events
 	fmt.Fprint(w, "retry: 10000\n\n")         // reconnect after 10s
 
-	err := h.pool.Watch(r.Context(), userID, func() {
-		fmt.Fprint(w, "data: new mail\n\n")
+	newMail, leave := h.pool.Watch(userID)
+	defer leave()
+
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case _, ok := <-newMail:
+			if !ok {
+				return // the browser will reconnect
+			}
+			fmt.Fprint(w, "data: new mail\n\n")
+		case <-time.After(30 * time.Second):
+			fmt.Fprint(w, ": still here\n\n") // reverse proxies close quiet connections
+		}
 		http.NewResponseController(w).Flush()
-	})
-	if r.Context().Err() == nil {
-		log.Printf("stopped watching the inbox: %v", err)
 	}
 }

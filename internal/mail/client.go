@@ -151,19 +151,23 @@ func FetchNew(c *imapclient.Client, folder string, after uint32) ([]MessageSumma
 	}
 
 	var set imap.UIDSet
-	set.AddRange(imap.UID(after+1), 0) // 0 means until the end
+	set.AddRange(imap.UID(after+1), 0)
 
-	summaries, err := fetchSummaries(c, set)
-	// the server always returns the last email, even if it's not new
+	// the headers have the conversation id
+	summaries, err := fetchSummaries(c, set, headerSection)
+	for i := range summaries {
+		summaries[i].Folder = folder
+	}
 	return slices.DeleteFunc(summaries, func(m MessageSummary) bool { return m.UID <= after }), err
 }
 
 // newest first
-func fetchSummaries(c *imapclient.Client, set imap.NumSet) ([]MessageSummary, error) {
+func fetchSummaries(c *imapclient.Client, set imap.NumSet, sections ...*imap.FetchItemBodySection) ([]MessageSummary, error) {
 	msgs, err := c.Fetch(set, &imap.FetchOptions{
 		UID:          true,
 		Envelope:     true,
 		InternalDate: true,
+		BodySection:  sections,
 	}).Collect()
 	if err != nil {
 		return nil, err

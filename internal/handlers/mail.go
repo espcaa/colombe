@@ -9,6 +9,7 @@ import (
 	"mime"
 	"net/http"
 	netmail "net/mail"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -63,6 +64,11 @@ func (h *MailHandler) HandleMessageList(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		// never send err to the client: htmx swaps 500s in as html and err can contain text from an email
 		log.Printf("failed to fetch messages: %v", err)
+		// if the request was asking for new messages, don't show an error, just try again in a minute
+		if r.URL.Query().Has("after") {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		templ.Handler(components.MailError(folder), templ.WithStatus(http.StatusInternalServerError)).ServeHTTP(w, r)
 		return
 	}
@@ -75,13 +81,17 @@ func (h *MailHandler) HandleMessageList(w http.ResponseWriter, r *http.Request) 
 
 	// where to get the emails that arrive later
 	newer := ""
-	if folder == "INBOX" && before == 0 {
+	if before == 0 {
 		if len(msgs) > 0 {
 			after = uint64(msgs[0].UID)
 		}
-		newer = fmt.Sprintf("/mail/list?folder=INBOX&after=%d", after)
+		newer = fmt.Sprintf("/mail/list?folder=%s&after=%d", url.QueryEscape(folder), after)
 	}
-	templ.Handler(components.MessageRows(folder, msgs, next, me, newer)).ServeHTTP(w, r)
+	rows := components.MessageRows(folder, msgs, next, me, newer)
+	if r.URL.Query().Has("after") {
+		rows = templ.Join(rows, components.NewReplies(msgs, me))
+	}
+	templ.Handler(rows).ServeHTTP(w, r)
 }
 
 func (h *MailHandler) HandleMessageView(w http.ResponseWriter, r *http.Request) {
