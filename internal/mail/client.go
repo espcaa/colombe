@@ -38,6 +38,7 @@ type Config struct {
 	Port             string
 	Encryption       string // "tls", "starttls", or "none"
 	AllowInsecureTLS bool
+	onMail           func() // only for Watch
 }
 
 func connect(ctx context.Context, cfg Config) (net.Conn, *tls.Config, error) {
@@ -80,6 +81,15 @@ func dial(ctx context.Context, cfg Config) (*imapclient.Client, net.Conn, error)
 		TLSConfig: tlsConfig,
 		// add support for non-utf8 charsets
 		WordDecoder: &mime.WordDecoder{CharsetReader: charset.Reader},
+	}
+	if cfg.onMail != nil {
+		options.UnilateralDataHandler = &imapclient.UnilateralDataHandler{
+			Mailbox: func(data *imapclient.UnilateralDataMailbox) {
+				if data.NumMessages != nil {
+					cfg.onMail()
+				}
+			},
+		}
 	}
 	var client *imapclient.Client
 	if cfg.Encryption == "starttls" {
@@ -167,7 +177,7 @@ func FetchThread(c *imapclient.Client, folder, thread string) ([]MessageSummary,
 	}
 
 	header := func(key string) imap.SearchCriteria {
-		return imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: key, Value: thread}}}
+		return imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: key, Value: "<" + thread + ">"}}}
 	}
 	criteria := &imap.SearchCriteria{Or: [][2]imap.SearchCriteria{{
 		header("Message-ID"),
