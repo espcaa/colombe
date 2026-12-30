@@ -132,14 +132,41 @@ func FetchPage(c *imapclient.Client, folder string, before uint32) ([]MessageSum
 	var set imap.SeqSet
 	set.AddRange(start, end)
 
+	summaries, err := fetchSummaries(c, set)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	var next uint32
+	if start > 1 {
+		next = start
+	}
+	return summaries, next, nil
+}
+
+// emails that arrived after the one with this uid
+func FetchNew(c *imapclient.Client, folder string, after uint32) ([]MessageSummary, error) {
+	if _, err := c.Select(folder, &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
+		return nil, err
+	}
+
+	var set imap.UIDSet
+	set.AddRange(imap.UID(after+1), 0) // 0 means until the end
+
+	summaries, err := fetchSummaries(c, set)
+	// the server always returns the last email, even if it's not new
+	return slices.DeleteFunc(summaries, func(m MessageSummary) bool { return m.UID <= after }), err
+}
+
+// newest first
+func fetchSummaries(c *imapclient.Client, set imap.NumSet) ([]MessageSummary, error) {
 	msgs, err := c.Fetch(set, &imap.FetchOptions{
 		UID:          true,
 		Envelope:     true,
 		InternalDate: true,
 	}).Collect()
-
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 
 	summaries := make([]MessageSummary, 0, len(msgs))
@@ -150,12 +177,7 @@ func FetchPage(c *imapclient.Client, folder string, before uint32) ([]MessageSum
 	slices.SortFunc(summaries, func(a, b MessageSummary) int {
 		return cmp.Compare(b.UID, a.UID)
 	})
-
-	var next uint32
-	if start > 1 {
-		next = start
-	}
-	return summaries, next, nil
+	return summaries, nil
 }
 
 // finds all the messages of a conversation, newest first

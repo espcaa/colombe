@@ -26,6 +26,8 @@ func (p *Pool) Watch(ctx context.Context, userID uuid.UUID, onMail func()) error
 	if _, err := conn.imapclient.Select("INBOX", &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
 		return err
 	}
+	onMail() // something could have arrived while we were connecting
+
 	idle, err := conn.imapclient.Idle()
 	if err != nil {
 		return err

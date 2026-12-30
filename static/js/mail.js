@@ -176,3 +176,7 @@ document.addEventListener(
   },
   true,
 );
+
+new EventSource("/mail/events").addEventListener("message", () => {
+  htmx.trigger("body", "new-mail");
+});
