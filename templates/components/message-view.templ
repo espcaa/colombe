@@ -40,7 +40,7 @@ templ MessageView(message mail.Message, folder string, allowImages bool, host st
 	</div>
 	{{ id := messageID(folder, message.UID) }}
 	<article class="message-view">
-		<div class="message-view-header">
+		<div class="message-view-header" data-thread={ fmt.Sprintf("%x", message.Thread) }>
 			<h2>{ message.Subject }</h2>
 			<div class="message-view-meta">
 				<div>
@@ -128,6 +128,17 @@ templ Sent(m mail.MessageSummary, isReply bool) {
 		<div hx-swap-oob="innerHTML:#reader">
 			<p class="mail-reader-empty" hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d", url.QueryEscape(m.Folder), m.UID) } hx-trigger="load" hx-target="#reader">Loading…</p>
 		</div>
+	}
+}
+
+// goes on top of the conversation if it's the opened one, the emails you sent are already there
+templ NewReplies(msgs []mail.MessageSummary, me string) {
+	for _, m := range slices.Backward(msgs) {
+		if m.Thread != "" && !(len(m.From) > 0 && strings.EqualFold(m.From[0].Email, me)) {
+			<div hx-swap-oob={ fmt.Sprintf("afterend:#reader > .message-view > [data-thread='%x']", m.Thread) }>
+				@threadCards([]mail.MessageSummary{m}, me)
+			</div>
+		}
 	}
 }
 

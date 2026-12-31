@@ -17,10 +17,11 @@ const commandTimeout = 15 * time.Second
 
 // pool keeps an imap client for every user to reduce overhead of each request by not reconnecting
 type Pool struct {
-	load    CredsLoader
-	idleTTL time.Duration
-	mu      sync.Mutex
-	entries map[uuid.UUID]*entry // uuid is the user's id
+	load     CredsLoader
+	idleTTL  time.Duration
+	mu       sync.Mutex
+	entries  map[uuid.UUID]*entry // uuid is the user's id
+	watchers map[uuid.UUID]*watcher
 }
 
 // conn is an open connection to an imap server that isn't in the pool yet
@@ -97,9 +98,10 @@ type CredsLoader func(ctx context.Context, userID uuid.UUID) (Creds, error)
 
 func NewPool(load CredsLoader, idleTTL time.Duration) *Pool {
 	return &Pool{
-		load:    load,
-		idleTTL: idleTTL,
-		entries: make(map[uuid.UUID]*entry),
+		load:     load,
+		idleTTL:  idleTTL,
+		entries:  make(map[uuid.UUID]*entry),
+		watchers: make(map[uuid.UUID]*watcher),
 	}
 }
 
@@ -149,6 +151,9 @@ func (p *Pool) attempt(ctx context.Context, userID uuid.UUID, e *entry, fn func(
 func (p *Pool) Evict(userID uuid.UUID) {
 	p.mu.Lock()
 	e, ok := p.entries[userID]
+	if w := p.watchers[userID]; w != nil {
+		w.stop()
+	}
 	p.mu.Unlock()
 	if !ok {
 		return

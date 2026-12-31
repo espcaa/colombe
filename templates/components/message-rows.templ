@@ -41,7 +41,10 @@ func names(addrs []mail.Address) string {
 	return strings.Join(out, ", ")
 }
 
-templ MessageRows(folder string, msgs []mail.MessageSummary, next uint32, me string) {
+templ MessageRows(folder string, msgs []mail.MessageSummary, next uint32, me, newer string) {
+	if newer != "" {
+		<div hx-get={ newer } hx-trigger="new-mail from:body delay:500ms, every 60s" hx-swap="outerHTML"></div>
+	}
 	for _, m := range msgs {
 		<a class="message-row" hx-get={ fmt.Sprintf("/mail/view?folder=%s&id=%d", url.QueryEscape(folder), m.UID) } hx-trigger="click" hx-target="#reader" hx-swap="innerHTML">
 			<div class="message-row-item">

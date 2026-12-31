@@ -38,6 +38,7 @@ type Config struct {
 	Port             string
 	Encryption       string // "tls", "starttls", or "none"
 	AllowInsecureTLS bool
+	onMail           func() // only for Watch
 }
 
 func connect(ctx context.Context, cfg Config) (net.Conn, *tls.Config, error) {
@@ -81,6 +82,15 @@ func dial(ctx context.Context, cfg Config) (*imapclient.Client, net.Conn, error)
 		// add support for non-utf8 charsets
 		WordDecoder: &mime.WordDecoder{CharsetReader: charset.Reader},
 	}
+	if cfg.onMail != nil {
+		options.UnilateralDataHandler = &imapclient.UnilateralDataHandler{
+			Mailbox: func(data *imapclient.UnilateralDataMailbox) {
+				if data.NumMessages != nil {
+					cfg.onMail()
+				}
+			},
+		}
+	}
 	var client *imapclient.Client
 	if cfg.Encryption == "starttls" {
 		client, err = imapclient.NewStartTLS(conn, options)
@@ -122,14 +132,45 @@ func FetchPage(c *imapclient.Client, folder string, before uint32) ([]MessageSum
 	var set imap.SeqSet
 	set.AddRange(start, end)
 
+	summaries, err := fetchSummaries(c, set)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	var next uint32
+	if start > 1 {
+		next = start
+	}
+	return summaries, next, nil
+}
+
+// emails that arrived after the one with this uid
+func FetchNew(c *imapclient.Client, folder string, after uint32) ([]MessageSummary, error) {
+	if _, err := c.Select(folder, &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
+		return nil, err
+	}
+
+	var set imap.UIDSet
+	set.AddRange(imap.UID(after+1), 0)
+
+	// the headers have the conversation id
+	summaries, err := fetchSummaries(c, set, headerSection)
+	for i := range summaries {
+		summaries[i].Folder = folder
+	}
+	return slices.DeleteFunc(summaries, func(m MessageSummary) bool { return m.UID <= after }), err
+}
+
+// newest first
+func fetchSummaries(c *imapclient.Client, set imap.NumSet, sections ...*imap.FetchItemBodySection) ([]MessageSummary, error) {
 	msgs, err := c.Fetch(set, &imap.FetchOptions{
 		UID:          true,
 		Envelope:     true,
 		InternalDate: true,
+		BodySection:  sections,
 	}).Collect()
-
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 
 	summaries := make([]MessageSummary, 0, len(msgs))
@@ -140,12 +181,7 @@ func FetchPage(c *imapclient.Client, folder string, before uint32) ([]MessageSum
 	slices.SortFunc(summaries, func(a, b MessageSummary) int {
 		return cmp.Compare(b.UID, a.UID)
 	})
-
-	var next uint32
-	if start > 1 {
-		next = start
-	}
-	return summaries, next, nil
+	return summaries, nil
 }
 
 // finds all the messages of a conversation, newest first
@@ -167,7 +203,7 @@ func FetchThread(c *imapclient.Client, folder, thread string) ([]MessageSummary,
 	}
 
 	header := func(key string) imap.SearchCriteria {
-		return imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: key, Value: thread}}}
+		return imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: key, Value: "<" + thread + ">"}}}
 	}
 	criteria := &imap.SearchCriteria{Or: [][2]imap.SearchCriteria{{
 		header("Message-ID"),

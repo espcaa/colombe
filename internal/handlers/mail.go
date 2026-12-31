@@ -3,11 +3,13 @@ package handlers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"mime"
 	"net/http"
 	netmail "net/mail"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,12 +46,17 @@ func (h *MailHandler) HandleMessageList(w http.ResponseWriter, r *http.Request) 
 	}
 
 	before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 32) // default to 0 if not provided
+	after, _ := strconv.ParseUint(r.URL.Query().Get("after"), 10, 32)
 
 	var msgs []mail.MessageSummary
 	var next uint32
 
 	err := h.pool.With(r.Context(), userID, func(client *imapclient.Client) error {
 		var err error
+		if r.URL.Query().Has("after") {
+			msgs, err = mail.FetchNew(client, folder, uint32(after))
+			return err
+		}
 		msgs, next, err = mail.FetchPage(client, folder, uint32(before))
 		return err
 	}, true) // retry cause read only, we don't really care
@@ -57,6 +64,11 @@ func (h *MailHandler) HandleMessageList(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		// never send err to the client: htmx swaps 500s in as html and err can contain text from an email
 		log.Printf("failed to fetch messages: %v", err)
+		// if the request was asking for new messages, don't show an error, just try again in a minute
+		if r.URL.Query().Has("after") {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		templ.Handler(components.MailError(folder), templ.WithStatus(http.StatusInternalServerError)).ServeHTTP(w, r)
 		return
 	}
@@ -66,7 +78,20 @@ func (h *MailHandler) HandleMessageList(w http.ResponseWriter, r *http.Request) 
 		log.Printf("failed to get the user's email: %v", err)
 	}
 	useTimezone(r, msgs)
-	templ.Handler(components.MessageRows(folder, msgs, next, me)).ServeHTTP(w, r)
+
+	// where to get the emails that arrive later
+	newer := ""
+	if before == 0 {
+		if len(msgs) > 0 {
+			after = uint64(msgs[0].UID)
+		}
+		newer = fmt.Sprintf("/mail/list?folder=%s&after=%d", url.QueryEscape(folder), after)
+	}
+	rows := components.MessageRows(folder, msgs, next, me, newer)
+	if r.URL.Query().Has("after") {
+		rows = templ.Join(rows, components.NewReplies(msgs, me))
+	}
+	templ.Handler(rows).ServeHTTP(w, r)
 }
 
 func (h *MailHandler) HandleMessageView(w http.ResponseWriter, r *http.Request) {

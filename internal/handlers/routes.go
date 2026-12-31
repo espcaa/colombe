@@ -34,6 +34,7 @@ func (h *MailHandler) RegisterRoutes(r chi.Router) {
 	r.Post("/mail/send", h.HandleSend)
 	r.Get("/mail/folders", h.HandleFolders)
 	r.Get("/mail/attachment", h.HandleAttachment)
+	r.Get("/mail/events", h.HandleEvents)
 	r.Post("/settings", h.HandleSaveSettings)
 }
 
