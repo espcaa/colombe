@@ -24,14 +24,16 @@ import (
 )
 
 type MailHandler struct {
-	pool *mail.Pool
-	db   *sqlc.Queries
+	pool       *mail.Pool
+	threadPool *mail.Pool
+	db         *sqlc.Queries
 }
 
-func NewMailHandler(pool *mail.Pool, db *sqlc.Queries) *MailHandler {
+func NewMailHandler(pool, threadPool *mail.Pool, db *sqlc.Queries) *MailHandler {
 	return &MailHandler{
-		pool: pool,
-		db:   db,
+		pool:       pool,
+		threadPool: threadPool,
+		db:         db,
 	}
 }
 
@@ -148,12 +150,11 @@ func (h *MailHandler) HandleThread(w http.ResponseWriter, r *http.Request) {
 
 	var msgs []mail.MessageSummary
 
-	// we're giving it its own connection so the user doesn't need this request to finish before switching to another email
-	err = h.pool.Download(r.Context(), userID, func(c *imapclient.Client) error {
+	err = h.threadPool.With(r.Context(), userID, func(c *imapclient.Client) error {
 		var err error
 		msgs, err = mail.FetchThread(c, folder, q.Get("thread"))
 		return err
-	})
+	}, true)
 	if err != nil {
 		log.Printf("failed to fetch conversation: %v", err)
 		http.Error(w, "Failed to load the conversation", http.StatusInternalServerError)

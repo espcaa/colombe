@@ -6,20 +6,22 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/duvlsag-mail/webmail/static"
 	"github.com/microcosm-cc/bluemonday"
 )
 
 const (
-	emailCSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src %s; style-src 'unsafe-inline'; font-src data: http://%s/static/fonts/; form-action 'none'; base-uri 'none'">`
-
-	// for emails that don't choose a font
-	emailFont = `<style>@font-face{font-family:Rubik;src:url(/static/fonts/rubik-latin-wght-normal.woff2);font-weight:300 900}body{font-family:Rubik,sans-serif}</style>`
+	emailCSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src %s; style-src 'unsafe-inline'; font-src data: http://%s; form-action 'none'; base-uri 'none'">`
 
 	quoteStyle = `<style>summary{width:fit-content;margin:.5rem 0;color:#666;cursor:pointer}details blockquote{margin:0!important;padding-left:.75rem!important;border-left:2px solid #ccc!important;color:#666}</style>`
 
 	// don't tell image hosts which page the request came from
 	noReferrer = `<meta name="referrer" content="no-referrer">`
 )
+
+// for emails that don't choose a font
+var fontPath = static.Path("fonts/rubik-latin-wght-normal.woff2")
+var emailFont = `<style>@font-face{font-family:Rubik;src:url(` + fontPath + `);font-weight:300 900}body{font-family:Rubik,sans-serif}</style>`
 
 var policy = emailPolicy()
 
@@ -94,5 +96,5 @@ func SanitizeHTML(htmlBody string, allowImages bool, host string, images map[str
 		imgSrc += " https:"
 	}
 
-	return fmt.Sprintf(emailCSP, imgSrc, host) + noReferrer + emailFont + quoteStyle + sanitized
+	return fmt.Sprintf(emailCSP, imgSrc, host+fontPath) + noReferrer + emailFont + quoteStyle + sanitized
 }

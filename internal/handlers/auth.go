@@ -14,12 +14,14 @@ import (
 type AuthHandler struct {
 	AuthService *auth.AuthService
 	imapPool    *mail.Pool
+	threadPool  *mail.Pool
 }
 
-func NewAuthHandler(authService *auth.AuthService, imapPool *mail.Pool) *AuthHandler {
+func NewAuthHandler(authService *auth.AuthService, imapPool, threadPool *mail.Pool) *AuthHandler {
 	return &AuthHandler{
 		AuthService: authService,
 		imapPool:    imapPool,
+		threadPool:  threadPool,
 	}
 }
 
@@ -56,9 +58,10 @@ func (h *AuthHandler) HandleLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// drop the pooled imap connection
+	// drop the pooled imap connections
 	if userID, err := h.AuthService.VerifySession(r.Context(), token); err == nil {
 		h.imapPool.Evict(userID)
+		h.threadPool.Evict(userID)
 	}
 
 	err := h.AuthService.DeleteSession(r.Context(), token)
