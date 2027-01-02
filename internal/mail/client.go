@@ -195,9 +195,10 @@ func FetchThread(c *imapclient.Client, folder, thread string) ([]MessageSummary,
 		return nil, err
 	}
 
+	skipped := []imap.MailboxAttr{imap.MailboxAttrDrafts, imap.MailboxAttrJunk, imap.MailboxAttrTrash}
 	folders := []string{folder}
 	for _, f := range all {
-		if f.ImapName != folder && (f.Name == "Inbox" || f.Role == imap.MailboxAttrSent) {
+		if f.ImapName != folder && !slices.Contains(skipped, f.Role) {
 			folders = append(folders, f.ImapName)
 		}
 	}
@@ -210,32 +211,58 @@ func FetchThread(c *imapclient.Client, folder, thread string) ([]MessageSummary,
 		{Or: [][2]imap.SearchCriteria{{header("References"), header("In-Reply-To")}}},
 	}}}
 
-	var summaries []MessageSummary
-	seen := map[string]bool{} // emails sent to yourself are in both inbox and sent
+	// ask every folder at once, then read the answers
+	readOnly := &imap.SelectOptions{ReadOnly: true}
+	selects := make([]*imapclient.SelectCommand, len(folders))
+	searches := make([]*imapclient.SearchCommand, len(folders))
+	for i, name := range folders {
+		selects[i] = c.Select(name, readOnly)
+		searches[i] = c.UIDSearch(criteria, nil)
+	}
 
-	for _, name := range folders {
-		// both select & search at the same time to save a round trip
-		selected := c.Select(name, &imap.SelectOptions{ReadOnly: true})
-		found, err := c.UIDSearch(criteria, nil).Wait()
-		if _, selectErr := selected.Wait(); selectErr != nil {
-			return nil, selectErr
+	total := 0
+	found := make([][]imap.UID, len(folders))
+	for i := range folders {
+		_, selectErr := selects[i].Wait()
+		result, err := searches[i].Wait()
+		if err := cmp.Or(selectErr, err); err != nil {
+			if isTransportErr(err) {
+				return nil, err
+			}
+			continue // this folder can't be opened, the others can
 		}
-		if err != nil {
-			return nil, err
+		found[i] = result.AllUIDs()
+		total += len(found[i])
+	}
+
+	// only the opened email
+	if total == 1 && len(found[0]) == 1 {
+		return nil, nil
+	}
+
+	fetches := make([]*imapclient.FetchCommand, len(folders))
+	for i, uids := range found {
+		if len(uids) > 0 {
+			c.Select(folders[i], readOnly)
+			fetches[i] = c.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{
+				UID:          true,
+				Envelope:     true,
+				InternalDate: true,
+			})
 		}
-		uids := found.AllUIDs()
-		if len(uids) == 0 {
+	}
+
+	var summaries []MessageSummary
+	var fetchErr error
+	seen := map[string]bool{} // the same email can be in many folders
+
+	for i, fetch := range fetches {
+		if fetch == nil {
 			continue
 		}
-
-		msgs, err := c.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{
-			UID:          true,
-			Envelope:     true,
-			InternalDate: true,
-		}).Collect()
-		if err != nil {
-			return nil, err
-		}
+		// don't stop at an error, the connection is stuck until everything is read
+		msgs, err := fetch.Collect()
+		fetchErr = cmp.Or(fetchErr, err)
 
 		for _, m := range msgs {
 			if m.Envelope == nil || seen[m.Envelope.MessageID] {
@@ -244,9 +271,12 @@ func FetchThread(c *imapclient.Client, folder, thread string) ([]MessageSummary,
 			seen[m.Envelope.MessageID] = m.Envelope.MessageID != ""
 
 			s := toSummary(m)
-			s.Folder = name
+			s.Folder = folders[i]
 			summaries = append(summaries, s)
 		}
+	}
+	if fetchErr != nil {
+		return nil, fetchErr
 	}
 
 	slices.SortFunc(summaries, func(a, b MessageSummary) int {

@@ -132,6 +132,10 @@ func (p *Pool) attempt(ctx context.Context, userID uuid.UUID, e *entry, fn func(
 	if e.evicted {
 		return false, true, nil
 	}
+	// the user left while we were waiting for the lock
+	if err := ctx.Err(); err != nil {
+		return false, false, err
+	}
 
 	finished := false
 	defer func() {

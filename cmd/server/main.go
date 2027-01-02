@@ -55,15 +55,18 @@ func main() {
 	// create the pool
 	imapPool := mail.NewPool(auth.NewIMAPCredsLoader(queries, imapEncryptionKey), 5*time.Minute)
 	go imapPool.Run(context.Background())
+	// conversations have their own connections, so loading one doesn't block switching to another email
+	threadPool := mail.NewPool(auth.NewIMAPCredsLoader(queries, imapEncryptionKey), 5*time.Minute)
+	go threadPool.Run(context.Background())
 
 	authService := auth.NewAuthService(queries, imapEncryptionKey, imapPool)
 	// delete expired sessions once a day
 	go authService.CleanSessions(context.Background())
 
-	authHandler := handlers.NewAuthHandler(authService, imapPool)
+	authHandler := handlers.NewAuthHandler(authService, imapPool, threadPool)
 	authHandler.RegisterRoutes(r) // public routes
 
-	mailHandler := handlers.NewMailHandler(imapPool, queries)
+	mailHandler := handlers.NewMailHandler(imapPool, threadPool, queries)
 	r.Group(func(r chi.Router) {
 		r.Use(handlers.RequireAuth(authService))
 		mailHandler.RegisterRoutes(r)
