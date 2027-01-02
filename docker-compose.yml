@@ -1,6 +1,6 @@
 services:
   colombe:
-    build: .
+    image: ghcr.io/espcaa/colombe:latest
     restart: unless-stopped
     environment:
       IMAP_ENCRYPTION_KEY: ${IMAP_ENCRYPTION_KEY}
